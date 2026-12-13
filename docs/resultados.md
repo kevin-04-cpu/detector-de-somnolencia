@@ -3,73 +3,108 @@
 [← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
-> ✅ El **modelo final** es la **CNN propia de la ejecución 2**, con balanced accuracy de **0,72** en personas nuevas. Está instalado en el backend. El equipo decidió quedarse con el DDD y no hacer más iteraciones; abajo se explica qué se podría mejorar.
+> ✅ El **modelo final** es la **CNN propia de la iteración 3 (clasificación por ojos, 90×90)**, con balanced accuracy de **0,9918** y recall de `closed` de **0,9904** en test (6.991 imágenes). Está instalado en [backend/modelo](file:///c:/Users/Parad/Documentos/somnolencia/backend/modelo).
 
-Todas las métricas son del **test: 4 personas (E, H, K, M) que la red nunca vio** (5.450 imágenes, 53 % drowsy). La división está explicada en [dataset.md](dataset.md#resultado).
+## Evolución del proyecto
 
-## Cómo leer las métricas
+| Iteración | Dataset y entrada | Modelo ganador | Balanced acc. | Recall (`drowsy`/`closed`) | Conclusión |
+|---|---|---|---|---|---|
+| **1** | DDD · rostro 160×160 (división por persona) | MobileNetV2 (mal elegido por F1) | 0,49 | 0,74 | El F1 premiaba decir siempre *drowsy*; se corrigió el criterio a *balanced accuracy*. |
+| **2** | DDD · rostro 160×160 (división por persona) | CNN propia | 0,72 | 0,52 | Fallaba por atajos de luz/gafas/identidad y etiquetas por video completo (0 % en sujeto E). |
+| **3 (final)** | `open-closed-eyes-dataset` · **cada ojo + ceja 90×90** | **CNN propia** ✅ | **0,9918** | **0,9904** | Recortar solo el ojo elimina atajos de rostro/fondo y dispara el acierto. |
 
-| Métrica | Qué mide | Referencia "sin aprender nada" |
+---
+
+## Iteración 3 (modelo final por ojos) — 2026-12-13
+
+Notebook [`entrenamiento.ipynb`](../notebooks/entrenamiento.ipynb) en Colab con GPU T4 usando [`sehriyarmemmedli/open-closed-eyes-dataset`](https://www.kaggle.com/datasets/sehriyarmemmedli/open-closed-eyes-dataset) (174.756 imágenes de ojos en 90×90; evaluación sobre las **6.991 imágenes de test**: 5.325 `open` y 1.666 `closed`).
+
+Para compensar el desbalance del dataset (76,2 % `open` vs. 23,8 % `closed`), ambos modelos se entrenaron con `class_weight` (`open`: 0,656 · `closed`: 2,098) y aumento de datos con volteo horizontal, rotación, zoom, brillo y contraste.
+
+| Modelo | Parámetros entrenables | Épocas | Tiempo | Val acc. | Test acc. | **Balanced acc.** | Precision (`closed`) | Recall (`closed`) | F1 (`closed`) |
+|---|---|---|---|---|---|---|---|---|---|
+| **CNN propia** ✅ | 421.921 | 14 | 24,1 min | 0,9933 | 0,9926 | **0,9918** | 0,9786 | 0,9904 | 0,9845 |
+| MobileNetV2 | 1.527.681 | 16 (8 + 8) | 20,0 min | 0,9832 | 0,9848 | **0,9872** | 0,9472 | 0,9916 | 0,9689 |
+
+![Comparación en test (ojos abiertos vs. cerrados)](assets/iter3-comparacion.png)
+
+### CNN propia (modelo exportado)
+
+![Curvas CNN propia (iteración 3)](assets/iter3-curvas_cnn_propia.png)
+
+![Matriz de confusión CNN propia (iteración 3)](assets/iter3-matriz_cnn_propia.png)
+
+- **Convergencia limpia sin sobreajuste:** entrenamiento y validación bajan juntos hasta `val_loss = 0,0188` y `val_accuracy = 0,9933` en la época 10 (`EarlyStopping` restauró los mejores pesos).
+- **Solo 52 errores sobre 6.991 imágenes de test:**
+  - **16 falsos negativos** (`closed` predicho como `open`): deja escapar menos del **1 %** de los ojos cerrados (recall = 0,9904).
+  - **36 falsos positivos** (`open` predicho como `closed`): precision de 0,9786.
+- **Análisis de los errores:** en la muestra de errores se observa que la mayoría ocurren en casos ambiguos o difíciles del propio dataset: gafas de sol oscuras o con reflejos, pestañas/accesorios, ojos muy entrecerrados mirando hacia abajo o sombras extremas.
+
+![Errores de la CNN propia en test](assets/iter3-errores_cnn_propia.png)
+
+### MobileNetV2
+
+![Curvas MobileNetV2 (iteración 3)](assets/iter3-curvas_mobilenetv2.png)
+
+![Matriz de confusión MobileNetV2 (iteración 3)](assets/iter3-matriz_mobilenetv2.png)
+
+- Con la base congelada alcanzó ~0,956 de validación; al descongelar las últimas 30 capas (*fine-tuning*) subió hasta **0,9832** de validación y **0,9872** de balanced accuracy en test.
+- Aun así, comete **106 errores** (14 falsos negativos y **92 falsos positivos**, más del doble de falsas alarmas que la CNN propia) usando casi **4 veces más parámetros** (1,53 M frente a 422 k).
+
+### Por qué funciona tanto mejor que las iteraciones 1 y 2
+
+1. **Coherencia espacial:** al clasificar únicamente el recorte de un ojo + ceja (y promediar ambos ojos en `POST /predict-eyes`), la red no puede apoyarse en iluminación de la habitación, fondo, barba, ropa ni identidad del rostro.
+2. **Etiquetas por imagen, no por video:** en `open-closed-eyes-dataset` cada recorte tiene la etiqueta de ese ojo en ese instante, eliminando la contradicción del DDD (ojos abiertos etiquetados como `drowsy`).
+3. **Variedad visual real:** mezcla imágenes RGB a color y en escala de grises (`L` / infrarrojo) con distintas iluminaciones y gafas.
+
+### Alcance y honestidad metodológica
+
+- **División aleatoria en Kaggle:** a diferencia de las iteraciones 1 y 2 (divididas estrictamente por persona), `open-closed-eyes-dataset` viene pre-dividido de forma estratificada al azar (`seed 123`), no garantizado por sujeto. Por eso el **99,2 %** en test es un techo optimista frente a personas nuevas con cámara web/celular.
+- **Ojos cerrados ≠ diagnóstico completo de somnolencia:** el modelo clasifica si los ojos están cerrados en una foto fija. En una foto aislada, un parpadeo normal también se verá como `closed`; el indicador en vivo de MediaPipe (EAR) y la extensión futura a secuencias temporales (PERCLOS) complementan esa limitación.
+
+---
+
+## Cómo leer las métricas (histórico DDD)
+
+| Métrica | Qué mide | Referencia "sin aprender nada" (DDD, 53 % drowsy) |
 |---|---|---|
 | Accuracy | Porcentaje de aciertos | 0,53 si siempre dice drowsy |
 | **Balanced accuracy** | Promedio del recall de cada clase | **0,50** con cualquier modelo que siempre diga lo mismo |
-| Precision (drowsy) | De los que marcó como somnolientos, cuántos lo eran | — |
-| Recall (drowsy) | De los somnolientos reales, cuántos detectó | 1,00 si siempre dice drowsy |
-| F1 (drowsy) | Balance entre precision y recall | **0,69** si siempre dice drowsy ⚠️ |
+| Precision | De los que marcó positivos, cuántos lo eran | — |
+| Recall | De los positivos reales, cuántos detectó | 1,00 si siempre dice positivo |
+| F1 | Balance entre precision y recall | **0,69** si siempre dice drowsy ⚠️ |
 
-## Iteración 1 — 2026-12-13
+---
 
-Notebook [`entrenamiento.ipynb`](../notebooks/entrenamiento.ipynb) en Colab con GPU T4. Rostro completo de 160×160 y todos los cuadros de los videos.
+## Iteración 1 (DDD, rostro completo) — 2026-12-13
+
+Notebook inicial con el *Driver Drowsiness Dataset (DDD)*: rostro completo de 160×160, evaluación sobre **4 personas nuevas (E, H, K, M)** (5.450 imágenes, 53 % drowsy).
 
 | Modelo | Épocas | Tiempo | Val acc. (mejor) | Test acc. | **Balanced acc.** | Precision | Recall | F1 |
 |---|---|---|---|---|---|---|---|---|
 | CNN propia (422 mil parámetros) | 15 | 16 min | 0,71 | 0,67 | **0,68** | 0,88 | 0,43 | 0,58 |
 | MobileNetV2 (1,5 M entrenables) | 12 | 8 min | 0,45 | 0,50 | **0,49** | 0,52 | 0,74 | 0,61 |
 
-### CNN propia
+![Curvas CNN propia (iteración 1)](assets/iter1-curvas_cnn_propia.png)
+![Matriz CNN propia (iteración 1)](assets/iter1-matriz_cnn_propia.png)
+![Curvas MobileNetV2 (iteración 1)](assets/iter1-curvas_mobilenetv2.png)
+![Matriz MobileNetV2 (iteración 1)](assets/iter1-matriz_mobilenetv2.png)
 
-![Curvas CNN propia](assets/iter1-curvas_cnn_propia.png)
+- **Error detectado y corregido:** el notebook elegía el ganador por F1 de `drowsy`, lo que premió a MobileNetV2 (que decía `drowsy` casi siempre) frente a la CNN propia. Se cambió el criterio a **balanced accuracy**.
 
-![Matriz CNN propia](assets/iter1-matriz_cnn_propia.png)
+---
 
-- **Sobreajuste desde la época 1.** En entrenamiento llega a 99 % de accuracy y su loss baja a 0,02. En validación salta entre 51 % y 71 %, y la `val_loss` entre 1,7 y 4,4.
-- **Es conservadora.** Cuando dice drowsy acierta (precision 0,88), pero **solo detecta al 43 % de los somnolientos**. Para un detector de somnolencia ese es el peor error.
-- Es mejor que el azar (balanced accuracy de 0,68), pero no alcanza para usarla.
+## Iteración 2 (DDD, rostro completo, criterio corregido) — 2026-12-13
 
-### MobileNetV2
-
-![Curvas MobileNetV2](assets/iter1-curvas_mobilenetv2.png)
-
-![Matriz MobileNetV2](assets/iter1-matriz_mobilenetv2.png)
-
-- **En validación queda por debajo del azar (27–45 %),** y empeora en cada época, sobre todo con el *fine-tuning*. Está aprendiendo algo que en las personas nuevas apunta al revés.
-- En test predice "drowsy" casi siempre (4.119 de 5.450 veces). Su balanced accuracy de 0,49 es la de una moneda al aire.
-
-### Por qué falló
-
-1. **Atajos (*shortcut learning*).** Cada persona tiene un video con sueño y otro despierta, grabados con distinta luz, gafas, fondo y ropa ([dataset.md § Hallazgos](dataset.md#hallazgos)). Para la red es más fácil reconocer "este es el video somnoliento de A" que mirar los ojos. Con personas nuevas esos detalles no sirven, o hasta engañan.
-2. **Pocos datos de verdad.** Son 30.000 imágenes, pero vienen de 20 personas y 40 videos de entrenamiento. Los cuadros seguidos son casi idénticos, así que hay muy pocas situaciones distintas.
-3. **Etiquetas ruidosas.** La etiqueta es la del video, no la de cada cuadro. Una persona somnolienta tiene los ojos abiertos en muchos cuadros (por ejemplo `A0001` o `I0001` en la [hoja de comparación](assets/dataset-sujetos-1.jpg)), pero esos cuadros igual están marcados como drowsy.
-4. **La validación es inestable.** Con solo 4 personas, la `val_loss` salta mucho entre épocas y `EarlyStopping` elige casi al azar.
-
-### Error en el notebook (corregido)
-
-El mejor modelo se elegía por **F1 de drowsy**. Esa métrica premia decir "drowsy" a todo: hacerlo da 0,69, más que los dos modelos. Por eso se exportó MobileNetV2, el peor de los dos. **Ahora se elige por balanced accuracy** y la tabla de accuracy por persona se guarda en el ZIP. El `modelo.keras` de esta iteración no debe usarse.
-
-## Ejecución 2 (modelo final) — 2026-12-13
-
-Se usó el **mismo notebook**, ya con el criterio de selección corregido, y los mismos datos. Esta vez exportó la CNN propia.
+Mismo dataset DDD (4 personas nuevas en test) con selección por balanced accuracy:
 
 | Modelo | Épocas | Tiempo | Test acc. | **Balanced acc.** | Precision | Recall | F1 |
 |---|---|---|---|---|---|---|---|
-| **CNN propia** ✅ | 10 | 10 min | 0,71 | **0,72** | 0,89 | 0,52 | 0,66 |
+| CNN propia | 10 | 10 min | 0,71 | **0,72** | 0,89 | 0,52 | 0,66 |
 | MobileNetV2 | 12 | 8 min | 0,51 | **0,50** | 0,52 | 0,73 | 0,61 |
 
-![Curvas CNN propia (ejecución 2)](assets/iter2-curvas_cnn_propia.png)
-
-![Matriz CNN propia (ejecución 2)](assets/iter2-matriz_cnn_propia.png)
-
-### Accuracy por persona del test
+![Curvas CNN propia (iteración 2)](assets/iter2-curvas_cnn_propia.png)
+![Matriz CNN propia (iteración 2)](assets/iter2-matriz_cnn_propia.png)
 
 | Persona | CNN: drowsy | CNN: non_drowsy | MobileNetV2: drowsy | MobileNetV2: non_drowsy |
 |---|---|---|---|---|
@@ -78,18 +113,4 @@ Se usó el **mismo notebook**, ya con el criterio de selección corregido, y los
 | K | 0,36 | 1,00 | 0,00 | 0,99 |
 | M | **1,00** | 0,65 | 1,00 | 0,00 |
 
-Esta tabla es **lo más revelador del proyecto**:
-
-- **La CNN funciona muy bien con H y M, y nunca detecta el sueño de E.** El 0,72 es un promedio que esconde personas muy distintas: con algunas acierta casi todo y con otras falla siempre.
-- **MobileNetV2 da casi la misma respuesta para todas las fotos de una persona.** Con E, H y M dice "drowsy" en casi todas las fotos, y con K dice "non_drowsy" en casi todas, sin importar si está dormida o despierta. Es la prueba de que **aprendió a reconocer el aspecto de cada persona (luz, cámara, fondo) y no su estado**: el atajo que se anticipó en [dataset.md](dataset.md#hallazgos).
-
-### Variación entre ejecuciones
-
-El mismo notebook con los mismos datos dio 0,68 en la ejecución 1 y 0,72 en la 2. La diferencia viene del azar del entrenamiento en GPU. Por eso **no conviene leer diferencias de pocas centésimas** como mejoras reales.
-
-### Qué se podría mejorar (no se hizo)
-
-1. Recortar **solo la región de los ojos**, para quitar los atajos de identidad, luz y fondo.
-2. Usar **1 de cada 5 cuadros**, porque los cuadros seguidos son casi idénticos.
-3. **Validación cruzada por persona**, para no depender de 4 personas.
-4. Datasets con etiquetas por cuadro (NTHU-DDD) o con más personas (UTA-RLDD completo).
+- **Por qué falló este enfoque:** en DDD cada persona tenía un video dormida y otro despierta con distinta luz, gafas y fondo; además las etiquetas eran por video completo (cuadros con ojos abiertos etiquetados como `drowsy`). MobileNetV2 memorizó el aspecto de cada video y la CNN propia fallaba el 100 % de las fotos dormidas de la persona `E`. Este diagnóstico motivó el cambio al enfoque de **recorte por ojos** de la **Iteración 3**.

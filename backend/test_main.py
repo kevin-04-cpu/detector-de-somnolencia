@@ -40,6 +40,32 @@ def test_rechaza_lo_que_no_es_imagen():
     assert r.status_code == 400
 
 
+def test_predict_eyes_devuelve_contrato_y_promedia():
+    img_izq, img_der = jpg(90, 90), jpg(95, 95)
+    r = client.post("/predict-eyes", files={
+        "left": ("izq.jpg", img_izq, "image/jpeg"),
+        "right": ("der.jpg", img_der, "image/jpeg"),
+    })
+    assert r.status_code == 200
+    body = r.json()
+    assert body["label"] in ("drowsy", "non_drowsy")
+    assert 0.5 <= body["confidence"] <= 1.0
+    p_izq = float(modelo.predict(preprocesar(img_izq), verbose=0)[0, 0])
+    p_der = float(modelo.predict(preprocesar(img_der), verbose=0)[0, 0])
+    assert abs(body["p_left"] - p_izq) < 1e-3
+    assert abs(body["p_right"] - p_der) < 1e-3
+    p_med = (p_izq + p_der) / 2
+    assert abs(body["confidence"] - (p_med if body["label"] == "drowsy" else 1 - p_med)) < 1e-3
+
+
+def test_predict_eyes_rechaza_archivo_invalido():
+    r = client.post("/predict-eyes", files={
+        "left": ("izq.jpg", jpg(90, 90), "image/jpeg"),
+        "right": ("der.jpg", b"invalido", "image/jpeg"),
+    })
+    assert r.status_code == 400
+
+
 # ---------------------------------------------------------------- Asistente (Gemini simulado)
 from backend import asistente
 

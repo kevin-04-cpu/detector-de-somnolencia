@@ -1,16 +1,17 @@
 {
   "modelo": "CNN propia",
+  "modo": "ojos",
   "img_size": [
-    160,
-    160
+    90,
+    90
   ],
   "interpolacion": "bilinear",
   "entrada": "RGB, píxeles 0-255 (el modelo normaliza por dentro)",
   "clases": [
-    "non_drowsy",
-    "drowsy"
+    "open",
+    "closed"
   ],
-  "salida": "probabilidad de drowsy (sigmoid)",
+  "salida": "probabilidad de closed/drowsy (sigmoid)",
   "umbral": 0.5,
-  "recorte": "rostro con MediaPipe, MARGEN = 1.0 (igual que frontend/app.js)"
+  "recorte": "cada ojo + ceja con MediaPipe (igual que frontend/app.js)"
 }

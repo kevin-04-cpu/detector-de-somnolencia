@@ -3,13 +3,39 @@
 [← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
-> ✅ Listo. El dataset está verificado, preparado y publicado en Google Drive.
+> ✅ Listo. El dataset definitivo del modelo final es [`sehriyarmemmedli/open-closed-eyes-dataset`](https://www.kaggle.com/datasets/sehriyarmemmedli/open-closed-eyes-dataset) (174.756 recortes de ojos 90×90). Abajo también se documenta el trabajo previo con el DDD y por qué se decidió cambiar.
 
 ## 1. Objetivo
 
-Conseguir imágenes de rostros etiquetadas como `drowsy` y `non_drowsy`, y dejarlas listas para entrenar con la misma forma en que la app recorta el rostro.
+Conseguir imágenes etiquetadas por fotograma real y prepararlas con la misma geometría que recorta la app (`frontend/app.js`), evitando que la red aprenda atajos de fondo, iluminación o identidad del rostro.
 
-## 2. Conceptos
+## 2. Dataset final: `open-closed-eyes-dataset` (por ojos)
+
+Después de las iteraciones 1 y 2 con el DDD (ver [resultados.md](resultados.md)), se comprobó que entrenar sobre el rostro completo con etiquetas por video inducía *shortcut learning* (luz, gafas, identidad) y solo alcanzaba 0,72 de balanced accuracy en personas nuevas. Se cambió al enfoque de **clasificación por ojo individual** usando [`sehriyarmemmedli/open-closed-eyes-dataset`](https://www.kaggle.com/datasets/sehriyarmemmedli/open-closed-eyes-dataset), descargado automáticamente con `kagglehub` desde el notebook.
+
+### Composición verificada
+
+| Partición | `open` (0) | `closed` (1) | Total | % `closed` |
+|---|---|---|---|---|
+| `train` | 106.482 | 33.322 | 139.804 | 23,8 % |
+| `val` | 21.296 | 6.665 | 27.961 | 23,8 % |
+| `test` | 5.325 | 1.666 | 6.991 | 23,8 % |
+| **Total** | **133.103** | **41.653** | **174.756** | **23,8 %** |
+
+- **Formato:** imágenes de **90×90 px** recortadas alrededor de un ojo y su ceja, mezclando imágenes **RGB** a color y escala de grises (`L`, de origen infrarrojo/cámara).
+- **Desbalance de clases:** hay ~3,2 veces más imágenes `open` que `closed`, por lo que en el entrenamiento se aplicó `class_weight` (`open`: **0,656**, `closed`: **2,098**).
+- **Coherencia con la app:** `frontend/app.js` usa MediaPipe Face Landmarker para recortar una caja cuadrada alrededor de cada ojo incluyendo la ceja (`eyeCropBox`) redimensionada a 90×90, enviando ambos ojos a `POST /predict-eyes`.
+- **Limitación conocida:** la partición original de Kaggle está estratificada al azar (`seed 123`), no garantizada por sujeto.
+
+![Muestras de ojos open y closed](assets/iter3-ejemplos_ojos.png)
+
+---
+
+## 3. Antecedente: Driver Drowsiness Dataset (DDD — Iteraciones 1 y 2)
+
+En la primera etapa se trabajó con el DDD de rostro completo. Se conserva esta documentación para explicar los hallazgos que motivaron el cambio.
+
+## 4. Conceptos de preparación y división
 
 **Train / validation / test**
 - *Train:* las imágenes con las que la red aprende.
@@ -25,7 +51,7 @@ Para evitar esa fuga, todas las imágenes de una persona van a una sola partici�
 **Coherencia del preprocesamiento**
 La red solo aprende lo que ve. Si en el entrenamiento ve rostros recortados de una forma y en la app de otra (más margen, otra escala), el rendimiento cae. Por eso el dataset se recorta con el mismo MediaPipe y el mismo margen ×1,3 que usa `frontend/app.js`.
 
-## 3. Pasos
+## 5. Pasos realizados con el DDD (histórico)
 
 ### Origen
 
@@ -120,7 +146,7 @@ El ZIP `ddd_preparado.zip` pesa **437 MB** (el original pesaba 2,6 GB) y tiene `
 
 Ejemplos: `docs/assets/dataset-ejemplos.png` (pendiente).
 
-## 4. Decisiones
+## 6. Decisiones globales y evolución
 
 | Decisión | Alternativa descartada | Por qué |
 |---|---|---|
@@ -132,7 +158,7 @@ Ejemplos: `docs/assets/dataset-ejemplos.png` (pendiente).
 | Margen de recorte 1,0 en la app y en el script | Mantener ×1,3 en la app | Las imágenes del DDD no tienen margen alrededor del rostro, así que no se pueden recortar con ×1,3 sin rellenar con negro. Se ajustó la app (`MARGEN` en `frontend/app.js`). |
 | Guardar en JPG con calidad 92 | Mantener PNG | Es lo mismo que envía la app y el ZIP pasa de 2,6 GB a 437 MB. |
 
-## 5. Bitácora
+## 7. Bitácora
 
 | Fecha | Qué pasó |
 |---|---|
@@ -140,3 +166,4 @@ Ejemplos: `docs/assets/dataset-ejemplos.png` (pendiente).
 | 2026-12-13 | Se descargó y se verificó: 41.793 imágenes de 227×227 y 28 personas identificadas por el prefijo (mayúscula = Drowsy, minúscula = Non Drowsy). Se detectó el riesgo de atajos (gafas, luz) y la diferencia de recorte con la app. |
 | 2026-12-13 | Se cambió el margen de la app a 1,0 y se escribió `scripts/preparar_dataset.py`. Se corrió con todo el dataset: 24 imágenes descartadas y división 71/16/13 por persona. Falta subir el ZIP a Drive. |
 | 2026-12-13 | Se subió `ddd_preparado.zip` a Google Drive, compartido con enlace. |
+| 2026-12-13 | Tras analizar el límite del DDD (atajos y etiquetas por video en iteraciones 1 y 2), se migró a `sehriyarmemmedli/open-closed-eyes-dataset` (174.756 ojos 90×90) y se adaptó `frontend/app.js` para recortar ambos ojos con ceja. |

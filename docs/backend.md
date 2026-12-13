@@ -3,11 +3,11 @@
 [← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
-> 🚧 En curso. [`backend/main.py`](../backend/main.py) está listo y probado con el modelo de la iteración 1. Falta poner el modelo definitivo y probarlo con la app en el celular.
+> ✅ Listo. [`backend/main.py`](../backend/main.py) está actualizado con el modelo final de ojos (`90×90`, `"modo": "ojos"`), endpoint `POST /predict-eyes` y **10 pruebas pasando** en `pytest`. Falta probarlo en vivo con el celular.
 
 ## 1. Objetivo
 
-Exponer la CNN en una API que reciba el rostro que recorta la app y devuelva la predicción. Así la app pasa del modo demo al modelo real.
+Exponer la CNN en una API que reciba los ojos (o el rostro, por compatibilidad) que recorta la app y devuelva la predicción. Así la app pasa del modo demo al modelo real.
 
 ## 2. Conceptos
 
@@ -23,33 +23,35 @@ Exponer la CNN en una API que reciba el rostro que recorta la app y devuelva la 
 
 1. ✅ Crear `backend/main.py` con FastAPI.
 2. ✅ Cargar `modelo.keras` y `config.json` una sola vez, al arrancar, desde `backend/modelo/` (o desde la carpeta que indique `MODELO_DIR`).
-3. ✅ Endpoint `POST /predict`:
-   - Lee la imagen y rechaza lo que no sea imagen (400) o pese más de 5 MB (413).
-   - Preprocesa **igual que el notebook**: `tf.image.resize` bilineal a 160×160, píxeles 0–255. No se usa PIL, porque su *resize* suaviza la imagen distinto y la predicción cambiaría un poco.
-   - Responde `drowsy` si p ≥ umbral. La `confidence` es la probabilidad de la clase elegida.
+3. ✅ Endpoints de inferencia:
+   - `POST /predict-eyes`: recibe `left` y `right` (los dos ojos recortados con ceja), los evalúa en un solo lote (`tf.image.resize` bilineal a `90×90`, píxeles `0–255`), promedia `p_left` y `p_right` y devuelve `label`, `confidence`, `p_left` y `p_right`.
+   - `POST /predict`: recibe un único archivo `file` (compatibilidad con modelos de rostro u ojo individual).
+   - `GET /`: informa `modelo`, `modo` (`"ojos"` o `"rostro"`), `img_size`, `umbral` y estado del asistente.
 4. ✅ CORS abierto, para que la app pueda llamarlo desde otro puerto o dominio.
-5. ✅ Pruebas (`backend/test_main.py`): el contrato de la respuesta, que dé lo mismo que el modelo directo y que rechace lo que no es imagen.
-6. ✅ Copiar el modelo definitivo (CNN propia) a `backend/modelo/`. Se comprobó que da el mismo accuracy por persona que en Colab.
-7. ⬜ Probarlo con la app en el celular.
+5. ✅ Pruebas (`backend/test_main.py`): 10 pruebas cubriendo `/predict`, `/predict-eyes`, rechazo de archivos inválidos (400) y el asistente con Gemini simulado.
+6. ✅ Modelo definitivo por ojos (`CNN propia`, iteración 3) instalado en `backend/modelo/`.
+7. ⬜ Probarlo en vivo con la app en el celular.
 
-**Cómo correrlo:**
+**Cómo correrlo (Windows PowerShell):**
 
-```bash
-uv pip install --python .venv/bin/python -r backend/requirements.txt
-mkdir -p backend/modelo && unzip -j entrenamiento_resultados.zip modelo.keras config.json -d backend/modelo
-.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+```powershell
+uv venv --python 3.12 .venv
+uv pip install --python .venv/Scripts/python.exe -r backend/requirements.txt pillow
+.venv\Scripts\uvicorn.exe backend.main:app --host 0.0.0.0 --port 8000
 ```
 
-- Pruebas: `.venv/bin/python -m pytest backend -q`.
-- Prueba manual: `curl -F file=@data/ddd_preparado/test/drowsy/E0001.jpg localhost:8000/predict`.
+- Pruebas: `.venv\Scripts\python.exe -m pytest backend -v`.
 - Documentación automática de la API: <http://localhost:8000/docs>.
 
-**Asistente:** `POST /asistente` (Gemini) está documentado en [asistente.md](asistente.md). Necesita la variable `GEMINI_API_KEY`.
+**Asistente:** `POST /asistente` (Gemini) está documentado en [asistente.md](asistente.md). Necesita la variable `GEMINI_API_KEY` (con `--env-file backend/.env`).
 
-**Contrato** (ya lo usa `frontend/app.js`, no se cambia):
+**Contratos** (los consume `frontend/app.js` según `GET /`):
 
 ```
-POST /predict   (multipart/form-data, campo "file")
+POST /predict-eyes   (multipart/form-data, campos "left" y "right")
+→ { "label": "drowsy" | "non_drowsy", "confidence": 0.0 – 1.0, "p_left": 0.0 – 1.0, "p_right": 0.0 – 1.0 }
+
+POST /predict        (multipart/form-data, campo "file")
 → { "label": "drowsy" | "non_drowsy", "confidence": 0.0 – 1.0 }
 ```
 
@@ -67,4 +69,5 @@ POST /predict   (multipart/form-data, campo "file")
 | Fecha | Qué pasó |
 |---|---|
 | 2026-12-13 | Se escribió el backend. Las 3 pruebas pasan con el modelo de la iteración 1, y `curl` con rostros reales del test responde bien. CORS comprobado. |
-| 2026-12-13 | Se instaló el modelo final (CNN propia, ejecución 2). Las 8 pruebas pasan y reproduce el accuracy por persona del notebook. |
+| 2026-12-13 | Se instaló el modelo final de DDD (iteración 2). Las 8 pruebas pasan. |
+| 2026-12-13 | Se agregó `POST /predict-eyes` y `GET /` con `"modo": "ojos"`; se instaló la CNN propia por ojos (90×90, iteración 3) y pasaron las 10 pruebas en `.venv`. |

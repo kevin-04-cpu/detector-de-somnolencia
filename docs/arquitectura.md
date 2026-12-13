@@ -14,12 +14,12 @@ sequenceDiagram
     loop Cada cuadro de video
         App->>MP: cuadro de la cámara
         MP-->>App: 478 puntos del rostro
-        App->>App: dibuja rostro y ojos, calcula EAR
+        App->>App: dibuja rostro, cajas de ojos y calcula EAR
     end
-    U->>App: toca capturar
-    App->>App: recorta el rostro (JPG)
-    App->>API: POST /predict
-    API-->>App: { label, confidence }
+    U->>App: toca capturar o sube foto
+    App->>App: recorta ojo izquierdo y derecho (90×90 JPG)
+    App->>API: POST /predict-eyes (left, right)
+    API-->>App: { label, confidence, p_left, p_right }
     App-->>U: Alerta / Somnoliento
     App->>API: POST /asistente (resultado + chat)
     API-->>App: { respuesta } (Gemini)
@@ -32,6 +32,7 @@ Se usa [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solution
 
 - El recuadro del rostro (mínimos y máximos de todos los puntos).
 - El contorno de cada ojo y el iris.
+- Cuando el backend opera en `"modo": "ojos"`, dos recuadros azules indicando la zona exacta que se recorta alrededor de cada ojo y su ceja.
 
 ## 2. EAR (Eye Aspect Ratio)
 
@@ -45,7 +46,7 @@ Indicador de qué tan abiertos están los ojos: es el **alto del ojo dividido en
 ```
 
 > [!NOTE]
-> El EAR **no decide el resultado**. Solo pinta los ojos de verde o rojo en pantalla. Quien clasifica es la CNN, que además ve otras señales (bostezos, cabeza caída). La única excepción es el modo demo, mientras la CNN no exista.
+> El EAR **no decide el resultado** cuando el backend está conectado. Quien clasifica es la CNN a partir de los recortes de ambos ojos. Si el backend no responde, la app entra en **modo demo** usando el umbral de EAR.
 
 Se calcula con 6 puntos por ojo:
 
@@ -56,27 +57,36 @@ $$EAR = \frac{\lVert p_2 - p_6 \rVert + \lVert p_3 - p_5 \rVert}{2\,\lVert p_1 -
 | Izquierdo | 362, 385, 387, 263, 373, 380 |
 | Derecho | 33, 160, 158, 133, 153, 144 |
 
-Se promedian los dos ojos. Por debajo de **0.18** se consideran cerrados.
+Se promedian los dos ojos. Por debajo de **0.18** se consideran cerrados en pantalla.
 
-> [!IMPORTANT]
-> El umbral es provisional: una cara sonriendo con los ojos abiertos da ~0.21. Hay que calibrarlo con el dataset.
+## 3. Recorte de los ojos (`eyeCropBox`)
 
-## 3. Recorte del rostro
+En `frontend/app.js`, antes de enviar la imagen al backend en `"modo": "ojos"`, se calcula una caja cuadrada alrededor de **cada ojo junto con su ceja** (`LEFT_EYE_ALL` y `RIGHT_EYE_ALL`), centrada verticalmente en el ojo (`eyeCy - side * 0.56`) y redimensionada a **90×90 px** en JPG. Esto reproduce el encuadre del dataset `open-closed-eyes-dataset` y elimina distractores como el fondo, la iluminación global de la habitación o el resto del rostro.
 
-Antes de enviar la imagen a la CNN se recorta un cuadrado centrado en el rostro, **sin margen** (`MARGEN = 1.0`). Así el modelo recibe solo la cara y no el fondo, con el mismo encuadre que las imágenes del dataset. El script `scripts/preparar_dataset.py` hace exactamente la misma cuenta ([dataset.md](dataset.md#preparación)).
+*(El backend conserva además `POST /predict` y el recorte facial `cropToBlob` como compatibilidad si se carga un modelo con `"modo": "rostro"`.)*
 
 ## 4. Clasificación (CNN)
 
-🚧 Pendiente. Aquí irá la arquitectura de la red (capas, tamaño de entrada, función de pérdida).
+La red instalada (`backend/modelo/modelo.keras`, **421.921 parámetros entrenables**) recibe tensores `90×90×3` (RGB `0–255`):
 
-**Contrato del backend:**
+1. `Rescaling(1/255)` (normalización integrada dentro del modelo).
+2. 4 bloques `Conv2D(3×3, padding="same")` → `BatchNormalization` → `ReLU` → `MaxPooling2D(2)` con `32 → 64 → 128 → 256` filtros.
+3. `GlobalAveragePooling2D` → `Dropout(0.4)` → `Dense(128, relu)` → `Dropout(0.4)` → `Dense(1, sigmoid)`.
+
+En `POST /predict-eyes`, el backend evalúa el ojo izquierdo y el derecho en un mismo lote, obtiene `p_left` y `p_right` (probabilidad de `closed`), y promedia ambos valores (`p ≥ 0,5` ⇒ `drowsy`).
+
+**Contratos del backend:**
 
 ```
-POST /predict   (multipart/form-data, campo "file")
+GET /
+→ { "modelo": "CNN propia", "modo": "ojos", "img_size": [90, 90], "umbral": 0.5, "asistente": true|false }
+
+POST /predict-eyes   (multipart/form-data, campos "left" y "right")
+→ { "label": "drowsy" | "non_drowsy", "confidence": 0.0 – 1.0, "p_left": 0.0 – 1.0, "p_right": 0.0 – 1.0 }
+
+POST /predict        (multipart/form-data, campo "file", compatibilidad)
 → { "label": "drowsy" | "non_drowsy", "confidence": 0.0 – 1.0 }
 ```
-
-Sin backend, la app usa un **modo demo** con la regla del EAR.
 
 ## 5. Asistente con IA
 

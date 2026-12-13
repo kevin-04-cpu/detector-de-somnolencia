@@ -16,7 +16,7 @@ Clasificación binaria de somnolencia en conductores mediante redes neuronales c
 
 ## Qué hace
 
-Usa la **cámara frontal** del celular para detectar el **rostro** y la **ubicación de los ojos** en tiempo real. Al capturar, recorta el rostro y una **CNN** lo clasifica como **Somnoliento** o **Alerta**. Después, un **asistente con IA** (Google Gemini) explica el resultado y responde preguntas.
+Usa la **cámara frontal** del celular para detectar el **rostro** y la **ubicación de los ojos** en tiempo real. Al capturar, recorta ambos ojos con su ceja (90×90) y una **CNN** clasifica si están abiertos o cerrados para determinar **Somnoliento** o **Alerta**. Después, un **asistente con IA** (Google Gemini) explica el resultado y responde preguntas.
 
 ## Cómo funciona
 
@@ -24,12 +24,12 @@ Usa la **cámara frontal** del celular para detectar el **rostro** y la **ubicac
 flowchart LR
     A[Cámara frontal] --> B[MediaPipe<br/>rostro + ojos]
     B -. solo en pantalla .-> C[EAR<br/>verde / rojo]
-    B --> D[Recorte del rostro]
-    D --> E[CNN]
+    B --> D[Recorte ojo izq. y der.<br/>90×90]
+    D --> E[CNN<br/>/predict-eyes]
     E --> F[Alerta / Somnoliento]
 ```
 
-La foto **siempre** pasa por la CNN, que es la que decide. El EAR (qué tan abiertos están los ojos) solo se muestra en pantalla como indicador en vivo.
+La foto **siempre** pasa por la CNN, que evalúa ambos ojos y promedia la probabilidad de cierre. El EAR (qué tan abiertos están los ojos) solo se muestra en pantalla como indicador en vivo.
 
 → Detalle en [docs/arquitectura.md](docs/arquitectura.md)
 
@@ -40,8 +40,8 @@ La foto **siempre** pasa por la CNN, que es la que decide. El EAR (qué tan abie
 | App móvil con cámara frontal | ✅ Listo |
 | Detección de rostro y ojos en vivo | ✅ Listo |
 | Dataset de entrenamiento | ✅ Listo · [docs/dataset.md](docs/dataset.md) |
-| Entrenamiento de la CNN | ✅ Listo (balanced accuracy de 0,72 en personas nuevas) · [docs/resultados.md](docs/resultados.md) |
-| Backend con el modelo | 🚧 En curso · [docs/backend.md](docs/backend.md) |
+| Entrenamiento de la CNN | ✅ Listo (balanced accuracy de 0,9918 en test de ojos) · [docs/resultados.md](docs/resultados.md) |
+| Backend con el modelo | ✅ Listo (`/predict-eyes`, 10 pruebas) · [docs/backend.md](docs/backend.md) |
 | Asistente con IA (Gemini) | ✅ Listo · [docs/asistente.md](docs/asistente.md) |
 
 Hoja de ruta completa: [docs/plan.md](docs/plan.md) · Guion para exponer: [docs/exposicion.md](docs/exposicion.md)
@@ -52,16 +52,15 @@ Hoja de ruta completa: [docs/plan.md](docs/plan.md) · Guion para exponer: [docs
 ## Ejecutar
 
 ```bash
-cd frontend
-python -m http.server 5500
+python -m http.server 5500 --directory frontend
 ```
 
 Abrir <http://localhost:5500> y permitir la cámara. Para probar en el celular ver [frontend/README.md](frontend/README.md).
 
 Con el modelo (en otra terminal; detalle en [docs/backend.md](docs/backend.md)):
 
-```bash
-.venv/bin/uvicorn backend.main:app --port 8000
+```powershell
+.venv\Scripts\uvicorn.exe backend.main:app --host 0.0.0.0 --port 8000
 ```
 
 ## Estructura

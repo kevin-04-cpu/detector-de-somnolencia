@@ -28,6 +28,11 @@ const EAR_THRESHOLD = 0.18; // por debajo => ojos cerrados. Calibrar con el data
 // Índices de la malla facial de MediaPipe para el EAR: [p1, p2, p3, p4, p5, p6]
 const LEFT_EYE = [362, 385, 387, 263, 373, 380];
 const RIGHT_EYE = [33, 160, 158, 133, 153, 144];
+// Índices para recortar cada ojo incluyendo ceja (coherente con open-closed-eyes-dataset 90x90)
+const LEFT_EYE_ALL = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398,
+                      336, 296, 334, 293, 300, 276, 283, 282, 295, 285];
+const RIGHT_EYE_ALL = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246,
+                       70, 63, 105, 66, 107, 55, 65, 52, 53, 46];
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -49,6 +54,7 @@ let stream = null;
 let lastFace = null; // { landmarks, ear } del último cuadro analizado
 let lastVideoTime = -1;
 let frozen = false;
+let backendMode = null; // "ojos" | "rostro" | null (se consulta al backend)
 
 // ---------------------------------------------------------------- Detector
 async function loadLandmarker() {
@@ -90,6 +96,27 @@ function faceBox(lm, w, h) {
   return { x: x0 * w, y: y0 * h, w: (x1 - x0) * w, h: (y1 - y0) * h };
 }
 
+/** Caja cuadrada alrededor de un ojo y su ceja, similar a open-closed-eyes-dataset (90x90). */
+function eyeCropBox(lm, eyeIdx, allIdx, w, h) {
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+  for (const i of allIdx) {
+    const p = lm[i];
+    if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x;
+    if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y;
+  }
+  let ey0 = 1, ey1 = 0;
+  for (const i of eyeIdx) {
+    const p = lm[i];
+    if (p.y < ey0) ey0 = p.y; if (p.y > ey1) ey1 = p.y;
+  }
+  const bx = x0 * w, by = y0 * h, bw = (x1 - x0) * w, bh = (y1 - y0) * h;
+  const eyeCy = ((ey0 + ey1) / 2) * h;
+  const side = Math.max(bw * 1.2, bh * 1.25);
+  const sx = Math.max(0, Math.min(bx + bw / 2 - side / 2, w - side));
+  const sy = Math.max(0, Math.min(eyeCy - side * 0.56, h - side));
+  return { x: sx, y: sy, w: Math.min(side, w - sx), h: Math.min(side, h - sy) };
+}
+
 /** Procesa el resultado de MediaPipe: dibuja y devuelve { landmarks, ear } o null. */
 function handleResult(result, w, h) {
   els.overlay.width = w;
@@ -110,6 +137,14 @@ function handleResult(result, w, h) {
   ctx.strokeStyle = "rgba(255,255,255,.8)";
   ctx.lineWidth = line;
   ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+  if (backendMode === "ojos") {
+    ctx.strokeStyle = "rgba(100,210,255,.75)";
+    for (const [eyeIdx, allIdx] of [[LEFT_EYE, LEFT_EYE_ALL], [RIGHT_EYE, RIGHT_EYE_ALL]]) {
+      const eb = eyeCropBox(lm, eyeIdx, allIdx, w, h);
+      ctx.strokeRect(eb.x, eb.y, eb.w, eb.h);
+    }
+  }
 
   for (const set of [FaceLandmarker.FACE_LANDMARKS_LEFT_EYE, FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE]) {
     draw.drawConnectors(lm, set, { color, lineWidth: line });
@@ -170,9 +205,16 @@ function stopCam() {
 }
 
 // ---------------------------------------------------------------- Captura
+function boxToBlob(source, sx, sy, sw, sh, size = null) {
+  const c = els.work;
+  c.width = size ?? Math.round(sw);
+  c.height = size ?? Math.round(sh);
+  c.getContext("2d").drawImage(source, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob(res, "image/jpeg", 0.92));
+}
+
 /** Dibuja la fuente en el canvas de trabajo, recortando el rostro si se detectó. */
 function cropToBlob(source, w, h, face) {
-  const c = els.work;
   let sx = 0, sy = 0, sw = w, sh = h;
   if (face) {
     const b = faceBox(face.landmarks, w, h);
@@ -182,17 +224,41 @@ function cropToBlob(source, w, h, face) {
     sw = Math.min(side, w - sx);
     sh = Math.min(side, h - sy);
   }
-  c.width = Math.round(sw);
-  c.height = Math.round(sh);
-  c.getContext("2d").drawImage(source, sx, sy, sw, sh, 0, 0, c.width, c.height);
-  return new Promise((res) => c.toBlob(res, "image/jpeg", 0.92));
+  return boxToBlob(source, sx, sy, sw, sh);
+}
+
+async function syncBackendMode() {
+  try {
+    const r = await fetch(`${API_URL}/`, { signal: AbortSignal.timeout(2500) });
+    if (!r.ok) return null;
+    const info = await r.json();
+    backendMode = info.modo || "rostro";
+    setChip(els.apiChip, backendMode === "ojos" ? "Modelo ojos" : "Modelo conectado", "ok");
+    return backendMode;
+  } catch {
+    return null;
+  }
 }
 
 async function analyze(source, w, h, face) {
   els.shutter.classList.add("busy");
   els.shutter.disabled = true;
-  const blob = await cropToBlob(source, w, h, face);
-  const res = await predict(blob, face?.ear ?? null);
+  if (!backendMode) await syncBackendMode();
+  let res;
+  if (backendMode === "ojos") {
+    if (!face) {
+      res = { label: null, confidence: 0, source: "Modelo CNN (ojos)" };
+    } else {
+      const lb = eyeCropBox(face.landmarks, LEFT_EYE, LEFT_EYE_ALL, w, h);
+      const rb = eyeCropBox(face.landmarks, RIGHT_EYE, RIGHT_EYE_ALL, w, h);
+      const leftBlob = await boxToBlob(source, lb.x, lb.y, lb.w, lb.h, 90);
+      const rightBlob = await boxToBlob(source, rb.x, rb.y, rb.w, rb.h, 90);
+      res = await predictEyes(leftBlob, rightBlob, face.ear);
+    }
+  } else {
+    const blob = await cropToBlob(source, w, h, face);
+    res = await predict(blob, face?.ear ?? null);
+  }
   els.shutter.classList.remove("busy");
   els.shutter.disabled = !stream;
   showResult(res, face);
@@ -226,6 +292,18 @@ els.file.addEventListener("change", async (e) => {
   analyze(img, w, h, face);
 });
 
+function demoFallback(ear) {
+  setChip(els.apiChip, "Modo demo", "muted");
+  if (ear == null) return { label: null, confidence: 0, source: "Demo" };
+  // Demostración: regla simple con el EAR mientras no exista la CNN.
+  const margin = Math.min(Math.abs(ear - EAR_THRESHOLD) / 0.1, 1);
+  return {
+    label: ear < EAR_THRESHOLD ? "drowsy" : "non_drowsy",
+    confidence: 0.6 + margin * 0.35,
+    source: "Demo (regla EAR)",
+  };
+}
+
 // ---------------------------------------------------------------- Predicción
 async function predict(blob, ear) {
   try {
@@ -236,15 +314,21 @@ async function predict(blob, ear) {
     setChip(els.apiChip, "Modelo conectado", "ok");
     return { ...(await r.json()), source: "Modelo CNN" };
   } catch {
-    setChip(els.apiChip, "Modo demo", "muted");
-    if (ear == null) return { label: null, confidence: 0, source: "Demo" };
-    // Demostración: regla simple con el EAR mientras no exista la CNN.
-    const margin = Math.min(Math.abs(ear - EAR_THRESHOLD) / 0.1, 1);
-    return {
-      label: ear < EAR_THRESHOLD ? "drowsy" : "non_drowsy",
-      confidence: 0.6 + margin * 0.35,
-      source: "Demo (regla EAR)",
-    };
+    return demoFallback(ear);
+  }
+}
+
+async function predictEyes(leftBlob, rightBlob, ear) {
+  try {
+    const fd = new FormData();
+    fd.append("left", leftBlob, "ojo_izq.jpg");
+    fd.append("right", rightBlob, "ojo_der.jpg");
+    const r = await fetch(`${API_URL}/predict-eyes`, { method: "POST", body: fd, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    setChip(els.apiChip, "Modelo ojos", "ok");
+    return { ...(await r.json()), source: "Modelo CNN (ojos)" };
+  } catch {
+    return demoFallback(ear);
   }
 }
 
@@ -367,5 +451,6 @@ els.toggleCam.addEventListener("click", () => {
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 setChip(els.apiChip, "Modo demo", "muted");
+syncBackendMode();
 loadLandmarker();
 startCam();

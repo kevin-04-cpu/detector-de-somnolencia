@@ -14,9 +14,9 @@ Esta es la hoja de ruta para terminar el proyecto: conseguir los datos, entrenar
 
 ```mermaid
 flowchart LR
-    A[1. Dataset<br/>DDD de Kaggle] --> B[2. Preparación<br/>recorte + división]
+    A[1. Dataset<br/>open-closed-eyes 90×90] --> B[2. Recorte en vivo<br/>MediaPipe cada ojo + ceja]
     B --> C[3. Entrenamiento<br/>Colab + Keras]
-    C --> D[4. Backend<br/>FastAPI /predict]
+    C --> D[4. Backend<br/>FastAPI /predict-eyes]
     D --> E[5. Resultados<br/>métricas + docs]
     D --> G[4b. Asistente IA<br/>Gemini]
     F[App móvil ✅] --> D
@@ -24,13 +24,13 @@ flowchart LR
 
 | # | Paso | Página | Entregable | Estado |
 |---|---|---|---|---|
-| 1 | Elegir y entender el dataset | [dataset.md](dataset.md) | Dataset descargado y verificado | ✅ |
-| 2 | Preparar el dataset | [dataset.md](dataset.md#preparación) | `scripts/preparar_dataset.py` y un ZIP en Drive | ✅ |
-| 3 | Entrenar en Colab | [entrenamiento.md](entrenamiento.md) | `notebooks/entrenamiento.ipynb` y `modelo.keras` | ✅ |
-| 4 | Servir el modelo | [backend.md](backend.md) | `backend/main.py` | 🚧 |
+| 1 | Elegir y entender el dataset | [dataset.md](dataset.md) | `open-closed-eyes-dataset` (174.756 ojos) e histórico DDD | ✅ |
+| 2 | Alinear el recorte con la app | [dataset.md](dataset.md#2-dataset-final-open-closed-eyes-dataset-por-ojos) | Recorte de cada ojo + ceja a 90×90 en `frontend/app.js` | ✅ |
+| 3 | Entrenar en Colab | [entrenamiento.md](entrenamiento.md) | `notebooks/entrenamiento.ipynb` y `modelo.keras` (CNN ojos) | ✅ |
+| 4 | Servir el modelo | [backend.md](backend.md) | `backend/main.py` (`/predict-eyes` + `/predict`, 10 pruebas) | ✅ |
 | 4b | Asistente con IA (Gemini) | [asistente.md](asistente.md) | `POST /asistente` y chat en la app | ✅ |
-| 5 | Medir y documentar | [resultados.md](resultados.md) | Métricas, gráficas y README actualizado | ⬜ |
-| — | Preparar la exposición | [exposicion.md](exposicion.md) | Guion por diapositiva y preguntas probables | 🚧 |
+| 5 | Medir y documentar | [resultados.md](resultados.md) | Métricas, gráficas y docs actualizados | ✅ |
+| — | Preparar la exposición | [exposicion.md](exposicion.md) | Guion por diapositiva y preguntas probables | ✅ |
 
 Leyenda: ✅ listo · 🚧 en curso · ⬜ sin empezar
 
@@ -48,7 +48,7 @@ Leyenda: ✅ listo · 🚧 en curso · ⬜ sin empezar
 | Decisión | Por qué |
 |---|---|
 | Entrenar con **Keras / TensorFlow en Colab** | Es lo que se ve en el curso y Colab da GPU gratis. |
-| El modelo corre en un **backend**, no en el navegador | La app ya llama a `POST /predict` ([arquitectura.md](arquitectura.md#4-clasificación-cnn)), así que no hay que tocar el frontend. |
+| El modelo corre en un **backend**, no en el navegador | La app llama a `POST /predict-eyes` (o `POST /predict` en modo rostro) ([arquitectura.md](arquitectura.md#4-clasificación-cnn)). |
 | El preprocesamiento es **igual en el entrenamiento y en la app** | Si la red se entrena con un recorte distinto al de la app, en el celular falla aunque las métricas sean buenas. |
 
 ## Bitácora
@@ -65,3 +65,4 @@ Leyenda: ✅ listo · 🚧 en curso · ⬜ sin empezar
 | 2026-12-13 | Se agregó un asistente con IA (Gemini) que explica el resultado y responde preguntas. Ver [asistente.md](asistente.md). |
 | 2026-12-13 | Paso 3 listo: modelo final = CNN propia, balanced accuracy de 0,72. Instalado en el backend. |
 | 2026-12-13 | Asistente probado con Gemini real. |
+| 2026-12-13 | Cambio de estrategia tras diagnosticar atajos en DDD: entrenamiento por ojos (90×90) con `open-closed-eyes-dataset` alcanza **0,9918** de balanced accuracy y **0,9904** de recall (`closed`). Se actualizaron `frontend/app.js`, `backend/main.py` (`/predict-eyes`), pruebas (10/10) y toda la documentación. |

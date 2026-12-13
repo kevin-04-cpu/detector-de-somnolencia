@@ -8,7 +8,7 @@ App web móvil (PWA) en HTML + CSS + JS puro, sin build. Pensada para el celular
   [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker)
   (corre en el navegador, se carga desde CDN).
 - Calcula el **EAR** (Eye Aspect Ratio) como indicador en vivo de apertura de ojos.
-- Al capturar (o elegir una imagen de la galería), **recorta el rostro** y lo envía a la CNN.
+- Al capturar (o elegir una imagen de la galería), **recorta ambos ojos con su ceja** (o el rostro completo si el backend usa un modelo de rostro) y los envía a la CNN.
 - Se puede instalar en la pantalla de inicio del celular (manifest + service worker).
 
 ## Ejecutar en el computador
@@ -25,10 +25,12 @@ El navegador solo permite la cámara con **HTTPS** (o en localhost), así que ab
 - Usar un túnel HTTPS como `cloudflared tunnel --url http://localhost:5500`.
 
 ## Conectar con el backend
-Cambiar `API_URL` en `app.js`. Endpoint esperado:
+Cambiar `API_URL` en `app.js`. El frontend consulta `GET /` para detectar el modo del modelo (`"ojos"` o `"rostro"`):
 
-`POST /predict` (multipart, campo `file` con el rostro recortado en JPG) →
-`{ "label": "drowsy" | "non_drowsy", "confidence": 0.93 }`
+- **Modo ojos (actual):** `POST /predict-eyes` (multipart, campos `left` y `right` con cada ojo en 90×90 JPG) →
+  `{ "label": "drowsy" | "non_drowsy", "confidence": 0.98, "p_left": 0.99, "p_right": 0.97 }`
+- **Modo rostro (compatibilidad):** `POST /predict` (multipart, campo `file`) →
+  `{ "label": "drowsy" | "non_drowsy", "confidence": 0.93 }`
 
 El backend debe habilitar CORS.
 

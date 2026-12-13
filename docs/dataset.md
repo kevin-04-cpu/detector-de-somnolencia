@@ -1,14 +1,142 @@
 # Dataset
 
-[← Volver al README](../README.md)
+[← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
-> 🚧 Pendiente. Esta página se completa cuando se elija el dataset.
+> ✅ Listo. El dataset está verificado, preparado y publicado en Google Drive.
 
-## Qué va aquí
+## 1. Objetivo
 
-- **Origen:** nombre, enlace y licencia del dataset.
-- **Clases:** `drowsy` y `non_drowsy`, con la cantidad de imágenes de cada una.
-- **División:** entrenamiento / validación / prueba.
-- **Preprocesamiento:** recorte del rostro con MediaPipe (igual que en la app), tamaño y normalización.
-- **Ejemplos:** cuadrícula de imágenes de cada clase (`docs/assets/dataset-ejemplos.png`).
+Conseguir imágenes de rostros etiquetadas como `drowsy` y `non_drowsy`, y dejarlas listas para entrenar con la misma forma en que la app recorta el rostro.
+
+## 2. Conceptos
+
+**Train / validation / test**
+- *Train:* las imágenes con las que la red aprende.
+- *Validation:* se usan durante el entrenamiento para elegir la época y los hiperparámetros. La red nunca aprende de ellas.
+- *Test:* se usan una sola vez, al final, para dar el resultado honesto.
+
+**Fuga de datos (data leakage)**
+Pasa cuando información del test se cuela en el entrenamiento. En este proyecto el caso típico son **cuadros del mismo video**: dos fotos de la misma persona, tomadas con un segundo de diferencia, son casi idénticas. Si una queda en train y la otra en test, la red "reconoce" a la persona en vez de aprender a detectar el sueño. Así la accuracy sale en 99 %, pero el modelo falla con cualquier persona nueva.
+
+**División por sujeto**
+Para evitar esa fuga, todas las imágenes de una persona van a una sola partición. Las personas del test nunca se vieron en el entrenamiento.
+
+**Coherencia del preprocesamiento**
+La red solo aprende lo que ve. Si en el entrenamiento ve rostros recortados de una forma y en la app de otra (más margen, otra escala), el rendimiento cae. Por eso el dataset se recorta con el mismo MediaPipe y el mismo margen ×1,3 que usa `frontend/app.js`.
+
+## 3. Pasos
+
+### Origen
+
+| Campo | Valor |
+|---|---|
+| Nombre | Driver Drowsiness Dataset (DDD) |
+| Enlace | <https://www.kaggle.com/datasets/ismailnasri20/driver-drowsiness-dataset-ddd> |
+| Fuente original | Cuadros extraídos de videos del *Real-Life Drowsiness Dataset* (UTA-RLDD), según la descripción en Kaggle |
+| Clases | `Drowsy` y `Non Drowsy` |
+| Tamaño | **41.793** imágenes PNG, RGB, de **227×227**: 22.348 Drowsy y 19.445 Non Drowsy (2,6 GB comprimido) |
+| Licencia | *(a verificar en Kaggle)* |
+
+### Verificación (al descargar)
+
+- [x] Contar las imágenes por clase.
+- [x] Averiguar cómo se identifica a cada persona: con el **prefijo de letras** del nombre del archivo (ver *Hallazgos*).
+- [x] Contar las personas y las imágenes de cada una.
+- [ ] Revisar a mano unas 30 imágenes por clase en busca de etiquetas dudosas.
+- [ ] Confirmar la licencia en la página de Kaggle.
+
+### Hallazgos
+
+**1. El prefijo del nombre del archivo identifica a la persona.**
+- En `Drowsy` los archivos empiezan con mayúscula (`A0001.png`, `ZB0826.png`).
+- En `Non Drowsy` empiezan con minúscula (`a0001.png`, `zb0628.png`).
+- Al comparar las imágenes, `A` y `a` son la **misma persona** grabada en dos videos: uno con sueño y otro despierta. Lo mismo pasa con el resto de las letras.
+
+| | Prefijos | Personas |
+|---|---|---|
+| Drowsy | A–Y (sin Z), ZA, ZB, ZC | 28 |
+| Non Drowsy | a–y (sin f ni t), za, zb, zc | 26 |
+| **Total** | | **28 personas**. `F` y `T` solo tienen imágenes Drowsy |
+
+Hay entre 109 y 1.749 imágenes por persona y clase, porque son cuadros seguidos de un video.
+
+![Comparación por persona: 2 Drowsy (izq.) y 2 Non Drowsy (der.)](assets/dataset-sujetos-1.jpg)
+
+*Más personas en [dataset-sujetos-2.jpg](assets/dataset-sujetos-2.jpg).*
+
+**2. Hay riesgo de "atajos" (shortcut learning).** El video con sueño y el video despierto de cada persona se grabaron en momentos distintos. Por eso cambian cosas que no tienen nada que ver con la somnolencia:
+- Las **gafas**: `A`, `Y` y `M` las usan solo en un video.
+- La **iluminación y el color**: por ejemplo `D/d`, `W/w` y `ZA/za`.
+- El **fondo** y el **encuadre**.
+
+La red podría aprender "gafas = despierto" en vez de mirar los ojos. Así se mitiga:
+- **División por persona**, para que las personas del test sean nuevas.
+- **Augmentation** de brillo, contraste y color.
+- **Revisar los errores** del test para ver en qué se fija la red.
+
+**3. Las imágenes ya vienen recortadas al rostro**, con un recorte ajustado (de la frente al mentón) y sin margen. La app, en cambio, recorta con un margen de ×1,3 y se ve más cabello y fondo. **Hay que igualar los dos recortes** (ver *Decisiones*).
+
+**4. Con 28 personas, el test es pequeño.** Con 70/15/15 quedan unas 20 personas para train, 4 para validation y 4 para test. Con solo 4 personas el resultado del test depende mucho de cuáles tocaron. Como mejora se puede usar validación cruzada por persona (`GroupKFold`).
+
+### Preparación
+
+Lo hace el script [`scripts/preparar_dataset.py`](../scripts/preparar_dataset.py), que se corre una vez en local:
+
+1. Recorre cada imagen y detecta el rostro con MediaPipe Face Landmarker (el mismo modelo que usa la app).
+2. Recorta un cuadrado **sin margen** (`MARGEN = 1.0`), con la misma cuenta que `faceBox` y `cropToBlob` en `frontend/app.js`. Lo guarda como JPG con calidad 92, igual que la app.
+3. Descarta las imágenes donde no se detecta el rostro y lleva la cuenta de cuántas fueron.
+4. Divide **por persona**: 4 personas para test, 4 para validation y el resto para train, elegidas al azar con `seed = 123`. `F` y `T` siempre van a train. Al final comprueba con un `assert` que ninguna persona quede en dos particiones.
+5. Escribe `train/`, `validation/` y `test/`, cada una con `drowsy/` y `non_drowsy/`, más un `manifiesto.csv` (archivo, sujeto, clase, partición).
+6. Se comprime en un ZIP, se sube a Google Drive y el notebook lo descarga con `gdown`, igual que en el Taller 3.1.
+
+**Cómo correrlo** (MediaPipe todavía no funciona con Python 3.14, por eso se usa un entorno con 3.12):
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python mediapipe pillow
+curl -L -o data/models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+.venv/bin/python scripts/preparar_dataset.py "data/ddd_raw/Driver Drowsiness Dataset (DDD)" data/ddd_preparado --modelo data/models/face_landmarker.task
+cd data/ddd_preparado && zip -qr ../ddd_preparado.zip .
+```
+
+Tarda unos 4 minutos con 12 núcleos.
+
+### Resultado
+
+Se descartaron **24 imágenes** de 41.793 (0,06 %) porque MediaPipe no encontró el rostro. Quedan 41.769.
+
+| Partición | drowsy | non_drowsy | total | % | personas |
+|---|---|---|---|---|---|
+| train | 15.591 | 14.125 | 29.716 | 71 % | A, B, C, D, F, G, J, L, N, O, Q, R, S, T, U, X, Y, ZA, ZB, ZC |
+| validation | 3.873 | 2.730 | 6.603 | 16 % | I, P, V, W |
+| test | 2.868 | 2.582 | 5.450 | 13 % | E, H, K, M |
+
+Las clases quedan razonablemente balanceadas en todas las particiones (entre 52 % y 59 % de drowsy), así que la accuracy sigue siendo una métrica útil, aunque se reportará también el recall.
+
+El ZIP `ddd_preparado.zip` pesa **437 MB** (el original pesaba 2,6 GB) y tiene `train/`, `validation/`, `test/` y `manifiesto.csv`.
+
+**Descarga:** [ddd_preparado.zip en Google Drive](https://drive.google.com/file/d/1Jyzo13JIJosFU100ioPReiM1gZFpoOsD/view). El ID para `gdown` es `1Jyzo13JIJosFU100ioPReiM1gZFpoOsD`.
+
+Ejemplos: `docs/assets/dataset-ejemplos.png` (pendiente).
+
+## 4. Decisiones
+
+| Decisión | Alternativa descartada | Por qué |
+|---|---|---|
+| Usar el DDD | Grabar un dataset propio | Es grande, las etiquetas coinciden con las de la app y está disponible en Kaggle (la licencia está por confirmar). |
+| Dividir por sujeto | Dividir al azar | Al azar hay fuga entre cuadros del mismo video. |
+| Dejar a `F` y `T` (solo Drowsy) en train | Descartarlos | Aportan ejemplos de sueño, pero en validation o test desbalancearían la evaluación de esa persona. |
+| Igualar el recorte de la app y del dataset | Dejar cada uno como está | El DDD viene con un recorte ajustado y la app recorta con ×1,3. La red vería rostros con otra escala en el celular. |
+| Recortar con MediaPipe antes de entrenar | Usar las imágenes tal cual | Así el entrenamiento ve el mismo recorte que la app. |
+| Margen de recorte 1,0 en la app y en el script | Mantener ×1,3 en la app | Las imágenes del DDD no tienen margen alrededor del rostro, así que no se pueden recortar con ×1,3 sin rellenar con negro. Se ajustó la app (`MARGEN` en `frontend/app.js`). |
+| Guardar en JPG con calidad 92 | Mantener PNG | Es lo mismo que envía la app y el ZIP pasa de 2,6 GB a 437 MB. |
+
+## 5. Bitácora
+
+| Fecha | Qué pasó |
+|---|---|
+| 2026-12-13 | Se eligió el DDD. Falta descargarlo y verificar cómo se identifica a cada sujeto. |
+| 2026-12-13 | Se descargó y se verificó: 41.793 imágenes de 227×227 y 28 personas identificadas por el prefijo (mayúscula = Drowsy, minúscula = Non Drowsy). Se detectó el riesgo de atajos (gafas, luz) y la diferencia de recorte con la app. |
+| 2026-12-13 | Se cambió el margen de la app a 1,0 y se escribió `scripts/preparar_dataset.py`. Se corrió con todo el dataset: 24 imágenes descartadas y división 71/16/13 por persona. Falta subir el ZIP a Drive. |
+| 2026-12-13 | Se subió `ddd_preparado.zip` a Google Drive, compartido con enlace. |

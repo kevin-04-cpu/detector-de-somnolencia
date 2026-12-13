@@ -1,6 +1,6 @@
 # Resultados
 
-[← Volver al README](../README.md)
+[← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
 > 🚧 Pendiente. Esta página se completa cuando la CNN esté entrenada.

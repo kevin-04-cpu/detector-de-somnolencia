@@ -39,9 +39,11 @@ La foto **siempre** pasa por la CNN, que es la que decide. El EAR (qué tan abie
 |---|---|
 | App móvil con cámara frontal | ✅ Listo |
 | Detección de rostro y ojos en vivo | ✅ Listo |
-| Dataset de entrenamiento | 🚧 Pendiente · [docs/dataset.md](docs/dataset.md) |
-| Entrenamiento de la CNN | 🚧 Pendiente · [docs/resultados.md](docs/resultados.md) |
-| Backend con el modelo | 🚧 Pendiente |
+| Dataset de entrenamiento | ✅ Listo · [docs/dataset.md](docs/dataset.md) |
+| Entrenamiento de la CNN | 🚧 Pendiente · [docs/entrenamiento.md](docs/entrenamiento.md) |
+| Backend con el modelo | 🚧 Pendiente · [docs/backend.md](docs/backend.md) |
+
+Hoja de ruta completa: [docs/plan.md](docs/plan.md)
 
 > [!NOTE]
 > Mientras no exista la CNN, la app funciona en **modo demo**: el resultado sale de una regla simple con el EAR, no del modelo.

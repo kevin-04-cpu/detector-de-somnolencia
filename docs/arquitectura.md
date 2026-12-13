@@ -21,6 +21,9 @@ sequenceDiagram
     App->>API: POST /predict
     API-->>App: { label, confidence }
     App-->>U: Alerta / Somnoliento
+    App->>API: POST /asistente (resultado + chat)
+    API-->>App: { respuesta } (Gemini)
+    App-->>U: explicación y consejos
 ```
 
 ## 1. Detección de rostro y ojos
@@ -74,3 +77,7 @@ POST /predict   (multipart/form-data, campo "file")
 ```
 
 Sin backend, la app usa un **modo demo** con la regla del EAR.
+
+## 5. Asistente con IA
+
+Después del resultado, el backend le pide a Google Gemini que lo explique y dé consejos. El conductor también puede hacerle preguntas. Detalle: [asistente.md](asistente.md).

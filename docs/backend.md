@@ -3,7 +3,7 @@
 [← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
-> ⬜ Sin empezar. Depende de `modelo.keras` ([entrenamiento](entrenamiento.md)). Se puede adelantar con un modelo falso.
+> 🚧 En curso. [`backend/main.py`](../backend/main.py) está listo y probado con el modelo de la iteración 1. Falta poner el modelo definitivo y probarlo con la app en el celular.
 
 ## 1. Objetivo
 
@@ -21,12 +21,30 @@ Exponer la CNN en una API que reciba el rostro que recorta la app y devuelva la 
 
 ## 3. Pasos
 
-1. Crear `backend/main.py` con FastAPI.
-2. Cargar `modelo.keras` y `config.json` una sola vez, al arrancar.
-3. Endpoint `POST /predict`: leer la imagen, redimensionarla, predecir y responder.
-4. Habilitar CORS para la app.
-5. Probarlo con `curl -F file=@rostro.jpg localhost:8000/predict`.
-6. Correr la app y comprobar que el indicador cambie de "Modo demo" a "Modelo conectado".
+1. ✅ Crear `backend/main.py` con FastAPI.
+2. ✅ Cargar `modelo.keras` y `config.json` una sola vez, al arrancar, desde `backend/modelo/` (o desde la carpeta que indique `MODELO_DIR`).
+3. ✅ Endpoint `POST /predict`:
+   - Lee la imagen y rechaza lo que no sea imagen (400) o pese más de 5 MB (413).
+   - Preprocesa **igual que el notebook**: `tf.image.resize` bilineal a 160×160, píxeles 0–255. No se usa PIL, porque su *resize* suaviza la imagen distinto y la predicción cambiaría un poco.
+   - Responde `drowsy` si p ≥ umbral. La `confidence` es la probabilidad de la clase elegida.
+4. ✅ CORS abierto, para que la app pueda llamarlo desde otro puerto o dominio.
+5. ✅ Pruebas (`backend/test_main.py`): el contrato de la respuesta, que dé lo mismo que el modelo directo y que rechace lo que no es imagen.
+6. ✅ Copiar el modelo definitivo (CNN propia) a `backend/modelo/`. Se comprobó que da el mismo accuracy por persona que en Colab.
+7. ⬜ Probarlo con la app en el celular.
+
+**Cómo correrlo:**
+
+```bash
+uv pip install --python .venv/bin/python -r backend/requirements.txt
+mkdir -p backend/modelo && unzip -j entrenamiento_resultados.zip modelo.keras config.json -d backend/modelo
+.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+```
+
+- Pruebas: `.venv/bin/python -m pytest backend -q`.
+- Prueba manual: `curl -F file=@data/ddd_preparado/test/drowsy/E0001.jpg localhost:8000/predict`.
+- Documentación automática de la API: <http://localhost:8000/docs>.
+
+**Asistente:** `POST /asistente` (Gemini) está documentado en [asistente.md](asistente.md). Necesita la variable `GEMINI_API_KEY`.
 
 **Contrato** (ya lo usa `frontend/app.js`, no se cambia):
 
@@ -41,9 +59,12 @@ POST /predict   (multipart/form-data, campo "file")
 |---|---|
 | Usar FastAPI | Es simple, recibe archivos sin esfuerzo y genera documentación automática en `/docs`. |
 | Correr el modelo en el backend y no en el navegador (TFJS) | La app ya está construida así. Pasarlo a TFJS queda como mejora futura. |
+| Redimensionar con `tf.image.resize` y no con PIL | Es lo mismo que hace `image_dataset_from_directory` en el entrenamiento. |
+| Guardar el modelo final en git (`backend/modelo/`, 5 MB) | Así cualquiera del equipo puede correr el backend sin volver a entrenar. Mientras se iteraba no se guardaba, porque cambiaba en cada ejecución. |
 
 ## 5. Bitácora
 
 | Fecha | Qué pasó |
 |---|---|
-| — | — |
+| 2026-12-13 | Se escribió el backend. Las 3 pruebas pasan con el modelo de la iteración 1, y `curl` con rostros reales del test responde bien. CORS comprobado. |
+| 2026-12-13 | Se instaló el modelo final (CNN propia, ejecución 2). Las 8 pruebas pasan y reproduce el accuracy por persona del notebook. |

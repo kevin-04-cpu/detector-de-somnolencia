@@ -16,7 +16,7 @@ Clasificación binaria de somnolencia en conductores mediante redes neuronales c
 
 ## Qué hace
 
-Usa la **cámara frontal** del celular para detectar el **rostro** y la **ubicación de los ojos** en tiempo real. Al capturar, recorta el rostro y una **CNN** lo clasifica como **Somnoliento** o **Alerta**.
+Usa la **cámara frontal** del celular para detectar el **rostro** y la **ubicación de los ojos** en tiempo real. Al capturar, recorta el rostro y una **CNN** lo clasifica como **Somnoliento** o **Alerta**. Después, un **asistente con IA** (Google Gemini) explica el resultado y responde preguntas.
 
 ## Cómo funciona
 
@@ -40,13 +40,14 @@ La foto **siempre** pasa por la CNN, que es la que decide. El EAR (qué tan abie
 | App móvil con cámara frontal | ✅ Listo |
 | Detección de rostro y ojos en vivo | ✅ Listo |
 | Dataset de entrenamiento | ✅ Listo · [docs/dataset.md](docs/dataset.md) |
-| Entrenamiento de la CNN | 🚧 Pendiente · [docs/entrenamiento.md](docs/entrenamiento.md) |
-| Backend con el modelo | 🚧 Pendiente · [docs/backend.md](docs/backend.md) |
+| Entrenamiento de la CNN | ✅ Listo (balanced accuracy de 0,72 en personas nuevas) · [docs/resultados.md](docs/resultados.md) |
+| Backend con el modelo | 🚧 En curso · [docs/backend.md](docs/backend.md) |
+| Asistente con IA (Gemini) | ✅ Listo · [docs/asistente.md](docs/asistente.md) |
 
-Hoja de ruta completa: [docs/plan.md](docs/plan.md)
+Hoja de ruta completa: [docs/plan.md](docs/plan.md) · Guion para exponer: [docs/exposicion.md](docs/exposicion.md)
 
 > [!NOTE]
-> Mientras no exista la CNN, la app funciona en **modo demo**: el resultado sale de una regla simple con el EAR, no del modelo.
+> Si el backend no está corriendo, la app funciona en **modo demo**: el resultado sale de una regla simple con el EAR, no del modelo.
 
 ## Ejecutar
 
@@ -57,10 +58,19 @@ python -m http.server 5500
 
 Abrir <http://localhost:5500> y permitir la cámara. Para probar en el celular ver [frontend/README.md](frontend/README.md).
 
+Con el modelo (en otra terminal; detalle en [docs/backend.md](docs/backend.md)):
+
+```bash
+.venv/bin/uvicorn backend.main:app --port 8000
+```
+
 ## Estructura
 
 ```
 ├── frontend/   App web móvil (HTML + CSS + JS, MediaPipe)
+├── backend/    API con la CNN (FastAPI)
+├── notebooks/  Entrenamiento en Google Colab
+├── scripts/    Preparación del dataset
 └── docs/       Arquitectura, dataset y resultados
 ```
 

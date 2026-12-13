@@ -18,6 +18,7 @@ flowchart LR
     B --> C[3. Entrenamiento<br/>Colab + Keras]
     C --> D[4. Backend<br/>FastAPI /predict]
     D --> E[5. Resultados<br/>métricas + docs]
+    D --> G[4b. Asistente IA<br/>Gemini]
     F[App móvil ✅] --> D
 ```
 
@@ -25,9 +26,11 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | Elegir y entender el dataset | [dataset.md](dataset.md) | Dataset descargado y verificado | ✅ |
 | 2 | Preparar el dataset | [dataset.md](dataset.md#preparación) | `scripts/preparar_dataset.py` y un ZIP en Drive | ✅ |
-| 3 | Entrenar en Colab | [entrenamiento.md](entrenamiento.md) | `notebooks/entrenamiento.ipynb` y `modelo.keras` | 🚧 |
-| 4 | Servir el modelo | [backend.md](backend.md) | `backend/main.py` | ⬜ |
+| 3 | Entrenar en Colab | [entrenamiento.md](entrenamiento.md) | `notebooks/entrenamiento.ipynb` y `modelo.keras` | ✅ |
+| 4 | Servir el modelo | [backend.md](backend.md) | `backend/main.py` | 🚧 |
+| 4b | Asistente con IA (Gemini) | [asistente.md](asistente.md) | `POST /asistente` y chat en la app | ✅ |
 | 5 | Medir y documentar | [resultados.md](resultados.md) | Métricas, gráficas y README actualizado | ⬜ |
+| — | Preparar la exposición | [exposicion.md](exposicion.md) | Guion por diapositiva y preguntas probables | 🚧 |
 
 Leyenda: ✅ listo · 🚧 en curso · ⬜ sin empezar
 
@@ -58,3 +61,7 @@ Leyenda: ✅ listo · 🚧 en curso · ⬜ sin empezar
 | 2026-12-13 | Paso 2 listo: ZIP en Drive. |
 | 2026-12-13 | Paso 3: notebook listo y probado en local. Falta correrlo en Colab. |
 | 2026-12-13 | Iteración 1 en Colab: CNN propia con balanced accuracy de 0,68, MobileNetV2 con 0,49. Ninguna sirve. Se corrigió el criterio de selección (F1 → balanced accuracy). Ver [resultados.md](resultados.md). |
+| 2026-12-13 | Paso 4: backend listo y probado con el modelo de la iteración 1. Falta el modelo definitivo. |
+| 2026-12-13 | Se agregó un asistente con IA (Gemini) que explica el resultado y responde preguntas. Ver [asistente.md](asistente.md). |
+| 2026-12-13 | Paso 3 listo: modelo final = CNN propia, balanced accuracy de 0,72. Instalado en el backend. |
+| 2026-12-13 | Asistente probado con Gemini real. |

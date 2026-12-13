@@ -3,7 +3,7 @@
 [← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
-> 🚧 En curso. El notebook [`notebooks/entrenamiento.ipynb`](../notebooks/entrenamiento.ipynb) está listo y se probó completo en local con un dataset en miniatura. Falta correrlo en Colab con GPU.
+> ✅ Listo. El modelo final es la CNN propia (balanced accuracy de 0,72 en personas nuevas). Ver [resultados.md](resultados.md).
 
 ## 1. Objetivo
 
@@ -83,3 +83,4 @@ El notebook `notebooks/entrenamiento.ipynb` copia la estructura del Taller 3.1.
 |---|---|
 | 2026-12-13 | Se escribió el notebook. Se probó completo en local, en CPU, con ~700 imágenes y 1–2 épocas: no hay errores y `modelo.keras` se recarga y predice igual. Esas métricas no significan nada por lo poco que entrenó. |
 | 2026-12-13 | Iteración 1 en Colab ([resultados.md](resultados.md#iteración-1--2026-12-13)). Se cambió el criterio de selección a balanced accuracy y ahora se guarda la tabla por persona. |
+| 2026-12-13 | Ejecución 2 en Colab: la CNN propia (0,72) queda como modelo final. Ver [resultados.md](resultados.md#ejecución-2-modelo-final--2026-12-13). |

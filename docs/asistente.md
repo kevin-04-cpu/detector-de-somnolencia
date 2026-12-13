@@ -80,7 +80,7 @@ nano backend/.env                      # pegar la llave después de GEMINI_API_K
 > [!CAUTION]
 > La llave nunca se pega en el código, en un chat ni en un commit. Si se filtra, hay que borrarla en Google AI Studio y crear otra.
 
-- `GET /` muestra `"asistente": true` cuando la llave está configurada.
+- `GET /estado` muestra `"asistente": true` cuando la llave está configurada.
 - El modelo de Gemini se cambia con `GEMINI_MODEL` (por defecto `gemini-3.6-flash`).
 
 ## 4. Decisiones

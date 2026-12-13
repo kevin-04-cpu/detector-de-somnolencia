@@ -36,9 +36,13 @@ Exponer la CNN en una API que reciba el rostro que recorta la app y devuelva la 
 
 ```bash
 uv pip install --python .venv/bin/python -r backend/requirements.txt
-mkdir -p backend/modelo && unzip -j entrenamiento_resultados.zip modelo.keras config.json -d backend/modelo
-.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+.venv/bin/uvicorn backend.main:app --env-file backend/.env --port 8000
 ```
+
+- El modelo final ya viene en `backend/modelo/`.
+- La llave de Gemini va en `backend/.env` ([asistente.md](asistente.md#configurar-la-llave)).
+- **El backend también sirve la app:** <http://localhost:8000> abre la app y la API queda en la misma dirección. El estado está en <http://localhost:8000/estado>.
+- Para el celular hace falta un túnel HTTPS ([frontend/README.md](../frontend/README.md#probar-en-el-celular)).
 
 - Pruebas: `.venv/bin/python -m pytest backend -q`.
 - Prueba manual: `curl -F file=@data/ddd_preparado/test/drowsy/E0001.jpg localhost:8000/predict`.
@@ -58,6 +62,7 @@ POST /predict   (multipart/form-data, campo "file")
 | Decisión | Por qué |
 |---|---|
 | Usar FastAPI | Es simple, recibe archivos sin esfuerzo y genera documentación automática en `/docs`. |
+| El backend sirve también la app | Una sola dirección: un solo túnel HTTPS basta para el celular y no hay que configurar la URL de la API. |
 | Correr el modelo en el backend y no en el navegador (TFJS) | La app ya está construida así. Pasarlo a TFJS queda como mejora futura. |
 | Redimensionar con `tf.image.resize` y no con PIL | Es lo mismo que hace `image_dataset_from_directory` en el entrenamiento. |
 | Guardar el modelo final en git (`backend/modelo/`, 5 MB) | Así cualquiera del equipo puede correr el backend sin volver a entrenar. Mientras se iteraba no se guardaba, porque cambiaba en cada ejecución. |
@@ -68,3 +73,4 @@ POST /predict   (multipart/form-data, campo "file")
 |---|---|
 | 2026-12-13 | Se escribió el backend. Las 3 pruebas pasan con el modelo de la iteración 1, y `curl` con rostros reales del test responde bien. CORS comprobado. |
 | 2026-12-13 | Se instaló el modelo final (CNN propia, ejecución 2). Las 8 pruebas pasan y reproduce el accuracy por persona del notebook. |
+| 2026-12-13 | El backend ahora sirve también la app (`/`) y el estado pasó a `/estado`. Así un solo túnel HTTPS alcanza para el celular. 9 pruebas pasan. |

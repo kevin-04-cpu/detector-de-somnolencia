@@ -33,12 +33,20 @@ Exponer la CNN en una API que reciba los ojos (o el rostro, por compatibilidad) 
 6. ✅ Modelo definitivo por ojos (`CNN propia`, iteración 3) instalado en `backend/modelo/`.
 7. ⬜ Probarlo en vivo con la app en el celular.
 
-**Cómo correrlo (Windows PowerShell):**
+**Cómo correrlo:**
 
 ```powershell
+# Windows (PowerShell)
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -r backend/requirements.txt pillow
 .venv\Scripts\uvicorn.exe backend.main:app --env-file backend/.env --port 8000
+```
+
+```bash
+# Linux / macOS
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r backend/requirements.txt pillow
+.venv/bin/uvicorn backend.main:app --env-file backend/.env --port 8000
 ```
 
 - El modelo final ya viene en `backend/modelo/`.
@@ -78,3 +86,4 @@ POST /predict        (multipart/form-data, campo "file")
 | 2026-12-13 | Se instaló el modelo final de DDD (iteración 2). Las 8 pruebas pasan. |
 | 2026-12-13 | El backend ahora sirve también la app (`/`) y el estado pasó a `/estado`. Así un solo túnel HTTPS alcanza para el celular. |
 | 2026-12-13 | Se agregó `POST /predict-eyes` y `"modo": "ojos"` en `/estado`; se instaló la CNN propia por ojos (90×90, iteración 3) y pasaron las 11 pruebas en `.venv`. |
+| 2026-12-13 | Se probó la app real en Chromium (sin celular) con 4 rostros del test del DDD: los recortes de ojo + ceja salen bien, `/predict-eyes` responde y no hay errores de JavaScript. Falta repetirlo en el celular con el modelo de ojos. |

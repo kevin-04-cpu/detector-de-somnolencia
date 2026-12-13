@@ -44,7 +44,7 @@ La foto **siempre** pasa por la CNN, que evalúa ambos ojos y promedia la probab
 | Backend con el modelo | ✅ Listo (`/predict-eyes`, 11 pruebas) · [docs/backend.md](docs/backend.md) |
 | Asistente con IA (Gemini) | ✅ Listo · [docs/asistente.md](docs/asistente.md) |
 
-Hoja de ruta completa: [docs/plan.md](docs/plan.md) · Guion para exponer: [docs/exposicion.md](docs/exposicion.md)
+Hoja de ruta completa: [docs/plan.md](docs/plan.md) · Guion para exponer: [docs/exposicion.md](docs/exposicion.md) · Diapositivas: [docs/presentacion.html](docs/presentacion.html)
 
 > [!NOTE]
 > Si el backend no está corriendo, la app funciona en **modo demo**: el resultado sale de una regla simple con el EAR, no del modelo.
@@ -54,7 +54,8 @@ Hoja de ruta completa: [docs/plan.md](docs/plan.md) · Guion para exponer: [docs
 El backend sirve la app y la API en la misma dirección:
 
 ```powershell
-.venv\Scripts\uvicorn.exe backend.main:app --env-file backend/.env --port 8000
+.venv\Scripts\uvicorn.exe backend.main:app --env-file backend/.env --port 8000   # Windows
+.venv/bin/uvicorn backend.main:app --env-file backend/.env --port 8000            # Linux / macOS
 ```
 
 Abrir <http://localhost:8000> y permitir la cámara. La instalación y la llave del asistente están en [docs/backend.md](docs/backend.md) y [docs/asistente.md](docs/asistente.md). Para el celular ver [frontend/README.md](frontend/README.md#probar-en-el-celular).

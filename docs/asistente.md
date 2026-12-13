@@ -22,7 +22,7 @@ Es una red neuronal entrenada con enormes cantidades de texto que genera respues
 Son las reglas fijas que el modelo recibe antes de la conversación ([`backend/asistente.py`](../backend/asistente.py)):
 - responder en español y en máximo 3 o 4 frases;
 - no inventar datos;
-- reconocer que la CNN se equivoca (acierta cerca de 2 de cada 3 veces con personas nuevas);
+- reconocer los límites de la CNN: solo mira si los ojos están cerrados en una foto, y un parpadeo también sale como cerrado;
 - si hay sueño, priorizar la seguridad y nunca animar a seguir manejando;
 - no dar diagnósticos médicos.
 

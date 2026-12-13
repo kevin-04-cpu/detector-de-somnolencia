@@ -25,7 +25,9 @@ Después de las iteraciones 1 y 2 con el DDD (ver [resultados.md](resultados.md)
 - **Formato:** imágenes de **90×90 px** recortadas alrededor de un ojo y su ceja, mezclando imágenes **RGB** a color y escala de grises (`L`, de origen infrarrojo/cámara).
 - **Desbalance de clases:** hay ~3,2 veces más imágenes `open` que `closed`, por lo que en el entrenamiento se aplicó `class_weight` (`open`: **0,656**, `closed`: **2,098**).
 - **Coherencia con la app:** `frontend/app.js` usa MediaPipe Face Landmarker para recortar una caja cuadrada alrededor de cada ojo incluyendo la ceja (`eyeCropBox`) redimensionada a 90×90, enviando ambos ojos a `POST /predict-eyes`.
-- **Limitación conocida:** la partición original de Kaggle está estratificada al azar (`seed 123`), no garantizada por sujeto.
+- **Licencia:** Apache 2.0 (según los metadatos de Kaggle). Autor: Shahriyar Mammadli, versión 3 (2024-05-07).
+- **Criterio de etiquetado (del autor):** `open` = párpados abiertos e iris visible, también con gafas si el ojo se ve. `closed` = párpados cerrados o casi, ojo entrecerrado con iris apenas visible, gafas que no dejan ver el ojo u objeto tapando el ojo.
+- **Limitación conocida:** la partición de Kaggle se hizo barajando al azar (`seed 123`) y estratificando por clase. Los archivos se llaman solo con un número (`_132.png`), así que **no hay forma de saber de qué persona es cada ojo** ni de dividir por persona. La descripción tampoco dice de qué datasets originales salen las imágenes.
 
 ![Muestras de ojos open y closed](assets/iter3-ejemplos_ojos.png)
 
@@ -49,7 +51,7 @@ Pasa cuando información del test se cuela en el entrenamiento. En este proyecto
 Para evitar esa fuga, todas las imágenes de una persona van a una sola partición. Las personas del test nunca se vieron en el entrenamiento.
 
 **Coherencia del preprocesamiento**
-La red solo aprende lo que ve. Si en el entrenamiento ve rostros recortados de una forma y en la app de otra (más margen, otra escala), el rendimiento cae. Por eso el dataset se recorta con el mismo MediaPipe y el mismo margen ×1,3 que usa `frontend/app.js`.
+La red solo aprende lo que ve. Si en el entrenamiento ve rostros recortados de una forma y en la app de otra (más margen, otra escala), el rendimiento cae. Por eso el dataset se recorta con el mismo MediaPipe y el mismo margen que usa `frontend/app.js` (al final, 1,0).
 
 ## 5. Pasos realizados con el DDD (histórico)
 
@@ -62,7 +64,7 @@ La red solo aprende lo que ve. Si en el entrenamiento ve rostros recortados de u
 | Fuente original | Cuadros extraídos de videos del *Real-Life Drowsiness Dataset* (UTA-RLDD), según la descripción en Kaggle |
 | Clases | `Drowsy` y `Non Drowsy` |
 | Tamaño | **41.793** imágenes PNG, RGB, de **227×227**: 22.348 Drowsy y 19.445 Non Drowsy (2,6 GB comprimido) |
-| Licencia | *(a verificar en Kaggle)* |
+| Licencia | *(no se confirmó; ya no se usa en el modelo final)* |
 
 ### Verificación (al descargar)
 
@@ -70,7 +72,7 @@ La red solo aprende lo que ve. Si en el entrenamiento ve rostros recortados de u
 - [x] Averiguar cómo se identifica a cada persona: con el **prefijo de letras** del nombre del archivo (ver *Hallazgos*).
 - [x] Contar las personas y las imágenes de cada una.
 - [ ] Revisar a mano unas 30 imágenes por clase en busca de etiquetas dudosas.
-- [ ] Confirmar la licencia en la página de Kaggle.
+- [ ] Confirmar la licencia en la página de Kaggle (quedó pendiente al cambiar de dataset).
 
 ### Hallazgos
 
@@ -144,7 +146,7 @@ El ZIP `ddd_preparado.zip` pesa **437 MB** (el original pesaba 2,6 GB) y tiene `
 
 **Descarga:** [ddd_preparado.zip en Google Drive](https://drive.google.com/file/d/1Jyzo13JIJosFU100ioPReiM1gZFpoOsD/view). El ID para `gdown` es `1Jyzo13JIJosFU100ioPReiM1gZFpoOsD`.
 
-Ejemplos: `docs/assets/dataset-ejemplos.png` (pendiente).
+Ejemplos: [dataset-sujetos-1.jpg](assets/dataset-sujetos-1.jpg) y [dataset-sujetos-2.jpg](assets/dataset-sujetos-2.jpg).
 
 ## 6. Decisiones globales y evolución
 

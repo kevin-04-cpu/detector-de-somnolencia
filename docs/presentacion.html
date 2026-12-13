@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detector de somnolencia — Sistemas Inteligentes</title>
+<style>
+  :root {
+    --paper: #f3f1ec;
+    --ink: #161616;
+    --muted: #6d6a64;
+    --rule: #d6d2c9;
+    --accent: #c4410c;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #e4e1da; overflow: hidden; }
+  body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  /* Lienzo fijo de 1600×900 que se escala a la ventana */
+  #deck { position: absolute; width: 1600px; height: 900px; left: 50%; top: 50%; transform-origin: 0 0; }
+  .slide {
+    position: absolute; inset: 0; background: var(--paper);
+    padding: 96px 120px 110px; display: none; flex-direction: column;
+  }
+  .slide.on { display: flex; }
+
+  /* Pie: número, sección y quién expone */
+  .foot {
+    position: absolute; left: 120px; right: 120px; bottom: 48px;
+    display: flex; justify-content: space-between; align-items: baseline;
+    font: 15px/1 var(--mono); color: var(--muted); border-top: 1px solid var(--rule); padding-top: 16px;
+  }
+  .foot b { color: var(--ink); font-weight: 500; }
+
+  .kicker { font: 16px/1 var(--mono); color: var(--accent); margin-bottom: 28px; letter-spacing: .02em; }
+  h1 { font: 400 96px/1.02 var(--serif); letter-spacing: -.02em; }
+  h2 { font: 400 60px/1.08 var(--serif); letter-spacing: -.015em; max-width: 1200px; }
+  h2 em, h1 em { font-style: italic; color: var(--accent); }
+  p, li { font-size: 27px; line-height: 1.45; }
+  .lead { font-size: 30px; line-height: 1.45; color: #2a2926; max-width: 1050px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 21px; line-height: 1.45; }
+  ul.plain { list-style: none; }
+  ul.plain li { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  ul.plain li:last-child { border-bottom: 0; }
+  .num { font-family: var(--mono); }
+
+  .grow { flex: 1; min-height: 0; }
+  .row { display: flex; gap: 72px; }
+  .col { flex: 1; min-width: 0; }
+  .mt { margin-top: 40px; }
+  .mt-s { margin-top: 20px; }
+
+  figure img { display: block; max-width: 100%; }
+  figcaption { font: 16px/1.4 var(--mono); color: var(--muted); margin-top: 12px; }
+  .frame { display: inline-block; background: #fff; border: 1px solid var(--rule); padding: 18px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 24px; }
+  th { font: 15px/1.2 var(--mono); color: var(--muted); text-align: left; font-weight: 400; padding: 0 18px 14px 0; border-bottom: 1px solid var(--ink); }
+  td { padding: 15px 18px 15px 0; border-bottom: 1px solid var(--rule); }
+  td.r, th.r { text-align: right; }
+  tr.win td { font-weight: 600; }
+  .bad { color: var(--accent); font-weight: 600; }
+
+  /* Pasos del flujo */
+  .flow { display: flex; align-items: stretch; margin-top: 56px; }
+  .step { flex: 1; border-top: 2px solid var(--ink); padding-top: 18px; padding-right: 24px; }
+  .step .n { font: 15px/1 var(--mono); color: var(--muted); }
+  .step h3 { font: 400 30px/1.15 var(--serif); margin: 12px 0 10px; }
+  .step p { font-size: 20px; color: var(--muted); }
+  .step.hl { border-top-color: var(--accent); }
+
+  /* Cifra grande */
+  .big { font: 400 230px/0.9 var(--serif); letter-spacing: -.04em; }
+  .big small { font-size: 90px; }
+
+  /* Portada y cierre */
+  .cover { justify-content: space-between; }
+  .team { display: flex; gap: 64px; font-size: 22px; }
+  .team span { display: block; font: 14px/1 var(--mono); color: var(--muted); margin-bottom: 8px; }
+
+  /* Línea de progreso */
+  #bar { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width .25s; }
+  #hint { position: fixed; right: 16px; bottom: 12px; font: 12px var(--mono); color: #8d897f; }
+
+  @media print {
+    @page { size: 1600px 900px; margin: 0; }
+    html, body { overflow: visible; background: none; }
+    #deck { position: static; transform: none !important; width: 1600px; height: auto; }
+    .slide { display: flex !important; position: relative; width: 1600px; height: 900px; page-break-after: always; }
+    #bar, #hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="deck">
+
+<!-- 1 · Portada -->
+<section class="slide cover" data-who="">
+  <div class="kicker">Sistemas Inteligentes · Universidad de Pamplona · 2026</div>
+  <div>
+    <h1>Detector de<br>somnolencia</h1>
+    <p class="lead mt">Una app de celular que mira tus ojos y te dice si estás<br>demasiado cansado para manejar.</p>
+  </div>
+  <div class="team">
+    <div><span>Expone 1</span>David Orlando Hernández Murillo</div>
+    <div><span>Expone 2</span>Kevin Jesús Parada Castillo</div>
+    <div><span>Expone 3</span>Ronald Santiago Tineo Niño</div>
+  </div>
+</section>
+
+<!-- 2 · Problema -->
+<section class="slide" data-who="David">
+  <div class="kicker">01 — El problema</div>
+  <h2>El que se está durmiendo al volante casi nunca <em>se da cuenta a tiempo.</em></h2>
+  <div class="grow"></div>
+  <div class="row">
+    <div class="col"><p class="muted small">Qué queríamos</p><p>Una app web para el celular que, con la cámara frontal, diga si el conductor está <b>Alerta</b> o <b>Somnoliento</b>.</p></div>
+    <div class="col"><p class="muted small">Con qué</p><p>Una red neuronal convolucional (CNN) entrenada por nosotros en Google Colab.</p></div>
+  </div>
+</section>
+
+<!-- 3 · Cómo funciona -->
+<section class="slide" data-who="David">
+  <div class="kicker">02 — Cómo funciona</div>
+  <div class="row grow">
+    <div class="col" style="flex:2.2">
+      <h2>De la cámara a una respuesta en un segundo.</h2>
+      <div class="flow">
+        <div class="step"><div class="n">1</div><h3>Cámara</h3><p>Frontal del celular, en el navegador.</p></div>
+        <div class="step"><div class="n">2</div><h3>MediaPipe</h3><p>478 puntos del rostro, en vivo.</p></div>
+        <div class="step"><div class="n">3</div><h3>Recorte</h3><p>Cada ojo con su ceja, a 90×90.</p></div>
+        <div class="step hl"><div class="n">4</div><h3>CNN</h3><p>¿Ojo cerrado? Promedia los dos.</p></div>
+        <div class="step"><div class="n">5</div><h3>Resultado</h3><p>Y un asistente que lo explica.</p></div>
+      </div>
+    </div>
+    <figure class="col" style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center">
+      <img src="assets/demo.gif" alt="Demo de la app" style="height:560px; border:1px solid var(--rule)">
+      <figcaption>La app en vivo</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 4 · DDD -->
+<section class="slide" data-who="David">
+  <div class="kicker">03 — Primera etapa: rostro completo</div>
+  <div class="row grow">
+    <div class="col" style="flex:1.6">
+      <h2>Empezamos con 41.793 fotos de 28 personas.</h2>
+      <ul class="plain mt">
+        <li>Dataset <b>DDD</b> (Kaggle): rostros de 227×227, <span class="num">Drowsy</span> y <span class="num">Non&nbsp;Drowsy</span>.</li>
+        <li>Descubrimos que <span class="num">A0001</span> y <span class="num">a0001</span> son <b>la misma persona</b> en dos videos.</li>
+        <li>Por eso dividimos <b>por persona</b>: 20 para entrenar, 4 para validar y 4 que la red nunca vio.</li>
+      </ul>
+    </div>
+    <figure class="col" style="flex:1">
+      <div class="frame" style="display:block; height:560px; overflow:hidden"><img src="assets/dataset-sujetos-1.jpg" alt="Misma persona, dos videos" style="width:100%; height:100%; object-fit:cover; object-position:top"></div>
+      <figcaption>Izquierda Drowsy · derecha Non Drowsy</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 5 · Resultado DDD -->
+<section class="slide" data-who="David">
+  <div class="kicker">03 — Primera etapa: resultado</div>
+  <h2>Con personas nuevas, la CNN apenas llegó a <em>0,72.</em></h2>
+  <div class="row mt grow">
+    <div class="col">
+      <table>
+        <tr><th>Persona</th><th class="r">Acierta dormida</th><th class="r">Acierta despierta</th></tr>
+        <tr><td>E</td><td class="r num bad">0,00</td><td class="r num">1,00</td></tr>
+        <tr><td>H</td><td class="r num">0,96</td><td class="r num">0,97</td></tr>
+        <tr><td>K</td><td class="r num bad">0,36</td><td class="r num">1,00</td></tr>
+        <tr><td>M</td><td class="r num">1,00</td><td class="r num">0,65</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <p>Con la persona <b>E</b> no detectó <b>ninguna</b> foto con sueño.</p>
+      <p class="mt-s">MobileNetV2 quedó en <span class="num">0,50</span>: lo mismo que tirar una moneda.</p>
+      <p class="mt muted small">Balanced accuracy: el promedio del acierto en cada clase. Un modelo que siempre dice lo mismo saca 0,50.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · Diagnóstico -->
+<section class="slide" data-who="Kevin">
+  <div class="kicker">04 — Por qué falló</div>
+  <h2>La red aprendía a reconocer <em>el video,</em> no el sueño.</h2>
+  <div class="row mt grow">
+    <div class="col">
+      <p class="num muted small">Causa 1</p>
+      <p style="font-family:var(--serif); font-size:36px; line-height:1.2; margin:10px 0 16px">Etiquetas por video</p>
+      <p class="small">Todo el video "con sueño" se marcó <span class="num">drowsy</span>, aunque en muchos cuadros la persona tiene los ojos abiertos.</p>
+    </div>
+    <div class="col">
+      <p class="num muted small">Causa 2</p>
+      <p style="font-family:var(--serif); font-size:36px; line-height:1.2; margin:10px 0 16px">Atajos</p>
+      <p class="small">Entre un video y otro cambiaban las gafas, la luz y el fondo. Era más fácil aprender eso que mirar los ojos.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7 · El cambio -->
+<section class="slide" data-who="Kevin">
+  <div class="kicker">05 — El cambio</div>
+  <h2>Si la señal está en los ojos, <em>mostrémosle solo los ojos.</em></h2>
+  <figure class="mt"><div class="frame"><img src="assets/iter3-ejemplos_ojos.png" alt="Ojos abiertos y cerrados del dataset" style="height:250px; width:auto"></div></figure>
+  <div class="row mt-s">
+    <p class="col small"><span class="num" style="font-size:34px">174.756</span><br><span class="muted">recortes de un ojo con su ceja, 90×90</span></p>
+    <p class="col small"><span class="num" style="font-size:34px">76 / 24 %</span><br><span class="muted">abiertos / cerrados, compensado con pesos por clase</span></p>
+    <p class="col small"><span class="num" style="font-size:34px">por foto</span><br><span class="muted">cada ojo tiene su propia etiqueta</span></p>
+  </div>
+</section>
+
+<!-- 8 · Modelos -->
+<section class="slide" data-who="Kevin">
+  <div class="kicker">06 — Dos modelos</div>
+  <h2>Una red hecha desde cero contra una preentrenada.</h2>
+  <table class="mt">
+    <tr><th></th><th>CNN propia</th><th>MobileNetV2</th></tr>
+    <tr><td class="muted">Idea</td><td>Desde cero</td><td>Preentrenada en ImageNet + ajuste fino</td></tr>
+    <tr><td class="muted">Capas</td><td>4 bloques Conv + BatchNorm + MaxPool</td><td>Base MobileNetV2, últimas 30 capas</td></tr>
+    <tr><td class="muted">Parámetros entrenables</td><td class="num">421.921</td><td class="num">1.527.681</td></tr>
+    <tr><td class="muted">Entrenamiento</td><td>14 épocas · 24 min</td><td>8 + 8 épocas · 20 min</td></tr>
+  </table>
+  <p class="mt small muted">Google Colab con GPU T4 · aumento de datos: volteo, rotación, zoom, brillo y contraste · el volteo deja usar la misma red para el ojo izquierdo y el derecho.</p>
+</section>
+
+<!-- 9 · Resultado -->
+<section class="slide" data-who="Kevin">
+  <div class="kicker">07 — Resultado</div>
+  <div class="row grow" style="align-items:center">
+    <div class="col">
+      <div class="big">99,18<small>&thinsp;%</small></div>
+      <p class="lead mt">de balanced accuracy en 6.991 ojos de prueba.<br><span class="muted">Antes: 72 %.</span></p>
+    </div>
+    <div class="col">
+      <table>
+        <tr><th></th><th class="r">CNN propia</th><th class="r">MobileNetV2</th></tr>
+        <tr class="win"><td>Balanced acc.</td><td class="r num">0,9918</td><td class="r num">0,9872</td></tr>
+        <tr><td>Recall cerrados</td><td class="r num">0,9904</td><td class="r num">0,9916</td></tr>
+        <tr><td>Precision cerrados</td><td class="r num">0,9786</td><td class="r num">0,9472</td></tr>
+        <tr><td>Falsas alarmas</td><td class="r num">36</td><td class="r num">92</td></tr>
+        <tr><td>Errores totales</td><td class="r num">52</td><td class="r num">106</td></tr>
+      </table>
+      <p class="small muted mt-s">Gana la CNN propia: la mitad de errores con un cuarto de los parámetros.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 10 · Errores -->
+<section class="slide" data-who="Kevin">
+  <div class="kicker">07 — Dónde se equivoca</div>
+  <h2>Los 52 errores son casos que también nos costaría decidir a nosotros.</h2>
+  <figure class="mt"><div class="frame"><img src="assets/iter3-errores_cnn_propia.png" alt="Errores de la CNN" style="height:330px; width:auto"></div>
+    <figcaption>Gafas oscuras, reflejos, ojos muy entrecerrados mirando hacia abajo</figcaption></figure>
+  <p class="mt-s">De 1.666 ojos cerrados se le escaparon <b>16</b>. De 5.325 abiertos, dio <b>36</b> falsas alarmas.</p>
+</section>
+
+<!-- 11 · En la app -->
+<section class="slide" data-who="Ronald">
+  <div class="kicker">08 — En la app</div>
+  <div class="row grow">
+    <div class="col">
+      <h2>Lo probamos con rostros que la red nunca vio.</h2>
+      <p class="mt">Arriba la foto; abajo el ojo que recorta la app y envía al backend.</p>
+      <p class="mt-s">Los tres casos claros salen bien. En el segundo, un ojo está entrecerrado y el otro no: el promedio da <span class="num">0,35</span> y la app dice <b>Alerta</b>.</p>
+    </div>
+    <figure class="col" style="flex:1.25">
+      <img src="assets/iter3-recortes-app.png" alt="Rostros y recortes de ojo" style="width:100%; border:1px solid var(--rule)">
+      <figcaption>Alerta · Alerta (0,35) · Somnoliento · Alerta</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 12 · Backend y asistente -->
+<section class="slide" data-who="Ronald">
+  <div class="kicker">09 — Backend y asistente</div>
+  <div class="row grow">
+    <div class="col" style="flex:1.6">
+      <h2>La CNN decide. Gemini <em>explica.</em></h2>
+      <ul class="plain mt">
+        <li><b>FastAPI</b> sirve la app y el modelo en la misma dirección.<br><span class="num small muted">POST /predict-eyes</span></li>
+        <li>El asistente <b>no ve la foto</b>: recibe el resultado, la confianza y el EAR, y responde en español sencillo.</li>
+        <li>Si hay sueño, recomienda parar. Nunca anima a seguir manejando.</li>
+        <li>La llave de la API vive en el servidor, nunca en el celular. <span class="muted">11 pruebas automáticas.</span></li>
+      </ul>
+    </div>
+    <figure class="col" style="flex:1; display:flex; justify-content:center">
+      <div style="height:600px; overflow:hidden; border:1px solid var(--rule)"><img src="assets/asistente-demo.png" alt="Asistente en la app" style="height:100%; width:auto"></div>
+    </figure>
+  </div>
+</section>
+
+<!-- 13 · Límites -->
+<section class="slide" data-who="Ronald">
+  <div class="kicker">10 — Lo que no resuelve</div>
+  <h2>Tres límites que preferimos decir nosotros.</h2>
+  <ul class="plain mt">
+    <li><span class="num muted">1 &nbsp;</span> El dataset de ojos no dice de qué persona es cada imagen, así que el test no es por persona. El 99 % es un techo optimista.</li>
+    <li><span class="num muted">2 &nbsp;</span> Mira <b>una foto</b>. Un parpadeo justo al capturar sale como "cerrado".</li>
+    <li><span class="num muted">3 &nbsp;</span> Promedia los dos ojos, así que un solo ojo cerrado puede pasar como <b>Alerta</b>.</li>
+  </ul>
+  <p class="mt small muted">Siguiente paso: medir varios cuadros seguidos (PERCLOS, el porcentaje de tiempo con los ojos cerrados) y detectar bostezos.</p>
+</section>
+
+<!-- 14 · Conclusión -->
+<section class="slide" data-who="Ronald">
+  <div class="kicker">11 — Conclusión</div>
+  <h2 style="font-size:76px; max-width:1300px">Cambiar la pregunta importó más que cambiar la red.</h2>
+  <div class="grow"></div>
+  <div class="row">
+    <p class="col"><span class="num" style="font-size:44px">0,72</span><br><span class="muted small">rostro completo · test con 4 personas nuevas</span></p>
+    <p class="col"><span class="num" style="font-size:44px; color:var(--accent)">0,99</span><br><span class="muted small">solo los ojos · test al azar del dataset</span></p>
+    <p class="col small" style="align-self:end">No nos quedamos con un número malo sin entenderlo: diagnosticamos los datos y reformulamos el problema.</p>
+  </div>
+</section>
+
+<!-- 15 · Cierre -->
+<section class="slide cover" data-who="">
+  <div class="kicker">Gracias</div>
+  <h1>¿Preguntas?</h1>
+  <p class="small muted num">github.com/kevin-04-cpu/detector-de-somnolencia</p>
+</section>
+
+</div>
+<div id="bar"></div>
+<div id="hint">← → para avanzar · F pantalla completa</div>
+
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  const deck = document.getElementById("deck");
+  const bar = document.getElementById("bar");
+  let i = Math.min(Math.max(parseInt(location.hash.slice(1)) - 1 || 0, 0), slides.length - 1);
+
+  slides.forEach((s, k) => {
+    if (k === 0 || k === slides.length - 1) return;
+    const f = document.createElement("div");
+    f.className = "foot";
+    f.innerHTML = `<span>Detector de somnolencia</span><span>${s.dataset.who ? `<b>${s.dataset.who}</b> · ` : ""}${String(k + 1).padStart(2, "0")} / ${slides.length}</span>`;
+    s.appendChild(f);
+  });
+
+  function fit() {
+    const k = Math.min(innerWidth / 1600, innerHeight / 900);
+    deck.style.transform = `scale(${k}) translate(-50%, -50%)`;
+  }
+  function show(n) {
+    i = Math.min(Math.max(n, 0), slides.length - 1);
+    slides.forEach((s, k) => s.classList.toggle("on", k === i));
+    bar.style.width = `${((i + 1) / slides.length) * 100}%`;
+    history.replaceState(null, "", `#${i + 1}`);
+  }
+  addEventListener("resize", fit);
+  addEventListener("keydown", (e) => {
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    else if (e.key === "Home") show(0);
+    else if (e.key === "End") show(slides.length - 1);
+    else if (e.key.toLowerCase() === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  addEventListener("click", (e) => show(e.clientX > innerWidth / 3 ? i + 1 : i - 1));
+  fit();
+  show(i);
+</script>
+</body>
+</html>

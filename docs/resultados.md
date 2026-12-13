@@ -3,7 +3,7 @@
 [← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
-> ✅ El **modelo final** es la **CNN propia de la iteración 3 (clasificación por ojos, 90×90)**, con balanced accuracy de **0,9918** y recall de `closed` de **0,9904** en test (6.991 imágenes). Está instalado en [backend/modelo](file:///c:/Users/Parad/Documentos/somnolencia/backend/modelo).
+> ✅ El **modelo final** es la **CNN propia de la iteración 3 (clasificación por ojos, 90×90)**, con balanced accuracy de **0,9918** y recall de `closed` de **0,9904** en test (6.991 imágenes). Está instalado en [backend/modelo](../backend/modelo).
 
 ## Evolución del proyecto
 
@@ -60,6 +60,10 @@ Para compensar el desbalance del dataset (76,2 % `open` vs. 23,8 % `closed`), am
 ### Alcance y honestidad metodológica
 
 - **División aleatoria en Kaggle:** a diferencia de las iteraciones 1 y 2 (divididas estrictamente por persona), `open-closed-eyes-dataset` viene pre-dividido de forma estratificada al azar (`seed 123`), no garantizado por sujeto. Por eso el **99,2 %** en test es un techo optimista frente a personas nuevas con cámara web/celular.
+- **Comprobado en la app (no solo en Colab):** se pasaron rostros del test del DDD por la app real (MediaPipe → recorte de cada ojo → `POST /predict-eyes`). Los recortes salen con ojo y ceja como en el dataset y los casos claros se clasifican bien. En `H0052` (un ojo entrecerrado y el otro abierto) salió *Alerta*: `p_left` 0,00 y `p_right` 0,69, promedio 0,35. **Promediar los dos ojos puede ocultar un ojo cerrado.**
+
+![Fila 1: rostro. Fila 2: recorte del ojo derecho que envía la app](assets/iter3-recortes-app.png)
+
 - **Ojos cerrados ≠ diagnóstico completo de somnolencia:** el modelo clasifica si los ojos están cerrados en una foto fija. En una foto aislada, un parpadeo normal también se verá como `closed`; el indicador en vivo de MediaPipe (EAR) y la extensión futura a secuencias temporales (PERCLOS) complementan esa limitación.
 
 ---

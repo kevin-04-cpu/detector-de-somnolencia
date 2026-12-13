@@ -7,6 +7,16 @@ Esta página reúne la historia completa del proyecto en el orden en que convien
 > [!TIP]
 > La idea central de la exposición es esta: **no nos quedamos con un número inflado ni con un modelo que fallaba sin entender por qué; diagnosticamos los datos y ajustamos la arquitectura del problema.**
 
+## Reparto (3 personas, ~12 minutos)
+
+| Parte | Quién | Secciones | Tiempo |
+|---|---|---|---|
+| El problema y la primera etapa | David | 1, 2 y 3 | ~4 min |
+| El cambio y los resultados | Kevin | 4, 5 y 6 | ~4 min |
+| La app en vivo y las conclusiones | Ronald | 7, 8 y la demo | ~4 min |
+
+Las preguntas se las reparten según el tema. El reparto es una propuesta; cámbienlo si quieren. Las diapositivas en HTML están en [`presentacion.html`](presentacion.html) (abrir en el navegador y avanzar con las flechas).
+
 ---
 
 ## 1. El problema
@@ -109,7 +119,7 @@ Detalle: [arquitectura.md](arquitectura.md)
 **Mostrar:** la demo en vivo con el backend corriendo.
 
 **Decir:**
-- **Backend con FastAPI** ([backend.md](backend.md)): expone `GET /` (`modo: "ojos"`), `POST /predict-eyes` y `POST /predict`. Verificado con **10 pruebas automáticas** en `pytest`.
+- **Backend con FastAPI** ([backend.md](backend.md)): sirve la app en `/`, informa el modo en `GET /estado` (`modo: "ojos"`) y clasifica con `POST /predict-eyes`. Verificado con **11 pruebas automáticas** en `pytest`.
 - **Asistente con IA (Google Gemini)** ([asistente.md](asistente.md)): recibe los resultados numéricos (clase, confianza, EAR) y explica en español sencillo recomendaciones de seguridad sin exponer la llave en el frontend.
 
 ---
@@ -141,3 +151,9 @@ Es un indicador geométrico en tiempo real sobre el video y sirve de respaldo en
 
 **¿Qué pasa si la persona parpadea justo cuando toma la foto?**
 Como el prototipo clasifica una captura individual, un parpadeo puntual saldrá como ojo cerrado (`closed`/`drowsy`). En producción se integraría sobre varios cuadros seguidos (PERCLOS).
+
+**¿Y si solo un ojo está cerrado?**
+El backend promedia los dos ojos. En una prueba con la app, un rostro con un ojo entrecerrado dio `p_left` 0,00 y `p_right` 0,69: el promedio (0,35) quedó en *Alerta*. Una mejora simple sería marcar *Somnoliento* si cualquiera de los dos ojos supera el umbral.
+
+**¿De dónde salen los 174 mil ojos y cuál es su licencia?**
+Del dataset de Shahriyar Mammadli en Kaggle, con licencia Apache 2.0. Los archivos no dicen de qué persona es cada ojo, por eso no pudimos dividir por persona como en el DDD.

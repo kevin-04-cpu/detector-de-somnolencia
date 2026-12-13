@@ -27,7 +27,7 @@ flowchart LR
 | 1 | Elegir y entender el dataset | [dataset.md](dataset.md) | `open-closed-eyes-dataset` (174.756 ojos) e histórico DDD | ✅ |
 | 2 | Alinear el recorte con la app | [dataset.md](dataset.md#2-dataset-final-open-closed-eyes-dataset-por-ojos) | Recorte de cada ojo + ceja a 90×90 en `frontend/app.js` | ✅ |
 | 3 | Entrenar en Colab | [entrenamiento.md](entrenamiento.md) | `notebooks/entrenamiento.ipynb` y `modelo.keras` (CNN ojos) | ✅ |
-| 4 | Servir el modelo | [backend.md](backend.md) | `backend/main.py` (`/predict-eyes` + `/predict`, 10 pruebas) | ✅ |
+| 4 | Servir el modelo | [backend.md](backend.md) | `backend/main.py` (`/predict-eyes` + `/predict`, 11 pruebas) | ✅ |
 | 4b | Asistente con IA (Gemini) | [asistente.md](asistente.md) | `POST /asistente` y chat en la app | ✅ |
 | 5 | Medir y documentar | [resultados.md](resultados.md) | Métricas, gráficas y docs actualizados | ✅ |
 | — | Preparar la exposición | [exposicion.md](exposicion.md) | Guion por diapositiva y preguntas probables | ✅ |
@@ -65,4 +65,4 @@ Leyenda: ✅ listo · 🚧 en curso · ⬜ sin empezar
 | 2026-12-13 | Se agregó un asistente con IA (Gemini) que explica el resultado y responde preguntas. Ver [asistente.md](asistente.md). |
 | 2026-12-13 | Paso 3 listo: modelo final = CNN propia, balanced accuracy de 0,72. Instalado en el backend. |
 | 2026-12-13 | Asistente probado con Gemini real. |
-| 2026-12-13 | Cambio de estrategia tras diagnosticar atajos en DDD: entrenamiento por ojos (90×90) con `open-closed-eyes-dataset` alcanza **0,9918** de balanced accuracy y **0,9904** de recall (`closed`). Se actualizaron `frontend/app.js`, `backend/main.py` (`/predict-eyes`), pruebas (10/10) y toda la documentación. |
+| 2026-12-13 | Cambio de estrategia tras diagnosticar atajos en DDD: entrenamiento por ojos (90×90) con `open-closed-eyes-dataset` alcanza **0,9918** de balanced accuracy y **0,9904** de recall (`closed`). Se actualizaron `frontend/app.js`, `backend/main.py` (`/predict-eyes`), pruebas (11/11) y toda la documentación. |

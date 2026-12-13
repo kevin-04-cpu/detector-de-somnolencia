@@ -3,7 +3,7 @@
 [← Plan](plan.md) · [← README](../README.md)
 
 > [!NOTE]
-> ✅ Listo. [`backend/main.py`](../backend/main.py) está actualizado con el modelo final de ojos (`90×90`, `"modo": "ojos"`), endpoint `POST /predict-eyes` y **10 pruebas pasando** en `pytest`. Falta probarlo en vivo con el celular.
+> ✅ Listo. [`backend/main.py`](../backend/main.py) sirve tanto la app (`/`) como el modelo final de ojos (`90×90`, `"modo": "ojos"`) mediante `POST /predict-eyes`, con **11 pruebas pasando** en `pytest`. Falta probarlo en vivo con el celular.
 
 ## 1. Objetivo
 
@@ -26,9 +26,10 @@ Exponer la CNN en una API que reciba los ojos (o el rostro, por compatibilidad) 
 3. ✅ Endpoints de inferencia:
    - `POST /predict-eyes`: recibe `left` y `right` (los dos ojos recortados con ceja), los evalúa en un solo lote (`tf.image.resize` bilineal a `90×90`, píxeles `0–255`), promedia `p_left` y `p_right` y devuelve `label`, `confidence`, `p_left` y `p_right`.
    - `POST /predict`: recibe un único archivo `file` (compatibilidad con modelos de rostro u ojo individual).
-   - `GET /`: informa `modelo`, `modo` (`"ojos"` o `"rostro"`), `img_size`, `umbral` y estado del asistente.
+   - `GET /estado`: informa `modelo`, `modo` (`"ojos"` o `"rostro"`), `img_size`, `umbral` y estado del asistente.
+   - `GET /`: sirve la carpeta `frontend/` para que la app y la API compartan dirección (un solo túnel HTTPS basta en el celular).
 4. ✅ CORS abierto, para que la app pueda llamarlo desde otro puerto o dominio.
-5. ✅ Pruebas (`backend/test_main.py`): 10 pruebas cubriendo `/predict`, `/predict-eyes`, rechazo de archivos inválidos (400) y el asistente con Gemini simulado.
+5. ✅ Pruebas (`backend/test_main.py`): 11 pruebas cubriendo `/predict`, `/predict-eyes`, rechazo de archivos inválidos (400), `/estado`, app servida en `/` y el asistente con Gemini simulado.
 6. ✅ Modelo definitivo por ojos (`CNN propia`, iteración 3) instalado en `backend/modelo/`.
 7. ⬜ Probarlo en vivo con la app en el celular.
 
@@ -37,15 +38,19 @@ Exponer la CNN en una API que reciba los ojos (o el rostro, por compatibilidad) 
 ```powershell
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -r backend/requirements.txt pillow
-.venv\Scripts\uvicorn.exe backend.main:app --host 0.0.0.0 --port 8000
+.venv\Scripts\uvicorn.exe backend.main:app --env-file backend/.env --port 8000
 ```
 
+- El modelo final ya viene en `backend/modelo/`.
+- La llave de Gemini va en `backend/.env` ([asistente.md](asistente.md#configurar-la-llave)).
+- **El backend también sirve la app:** <http://localhost:8000> abre la app y la API queda en la misma dirección. El estado está en <http://localhost:8000/estado>.
+- Para el celular hace falta un túnel HTTPS ([frontend/README.md](../frontend/README.md#probar-en-el-celular)).
 - Pruebas: `.venv\Scripts\python.exe -m pytest backend -v`.
 - Documentación automática de la API: <http://localhost:8000/docs>.
 
 **Asistente:** `POST /asistente` (Gemini) está documentado en [asistente.md](asistente.md). Necesita la variable `GEMINI_API_KEY` (con `--env-file backend/.env`).
 
-**Contratos** (los consume `frontend/app.js` según `GET /`):
+**Contratos** (los consume `frontend/app.js` según `GET /estado`):
 
 ```
 POST /predict-eyes   (multipart/form-data, campos "left" y "right")
@@ -60,6 +65,7 @@ POST /predict        (multipart/form-data, campo "file")
 | Decisión | Por qué |
 |---|---|
 | Usar FastAPI | Es simple, recibe archivos sin esfuerzo y genera documentación automática en `/docs`. |
+| El backend sirve también la app | Una sola dirección: un solo túnel HTTPS basta para el celular y no hay que configurar la URL de la API. |
 | Correr el modelo en el backend y no en el navegador (TFJS) | La app ya está construida así. Pasarlo a TFJS queda como mejora futura. |
 | Redimensionar con `tf.image.resize` y no con PIL | Es lo mismo que hace `image_dataset_from_directory` en el entrenamiento. |
 | Guardar el modelo final en git (`backend/modelo/`, 5 MB) | Así cualquiera del equipo puede correr el backend sin volver a entrenar. Mientras se iteraba no se guardaba, porque cambiaba en cada ejecución. |
@@ -70,4 +76,5 @@ POST /predict        (multipart/form-data, campo "file")
 |---|---|
 | 2026-12-13 | Se escribió el backend. Las 3 pruebas pasan con el modelo de la iteración 1, y `curl` con rostros reales del test responde bien. CORS comprobado. |
 | 2026-12-13 | Se instaló el modelo final de DDD (iteración 2). Las 8 pruebas pasan. |
-| 2026-12-13 | Se agregó `POST /predict-eyes` y `GET /` con `"modo": "ojos"`; se instaló la CNN propia por ojos (90×90, iteración 3) y pasaron las 10 pruebas en `.venv`. |
+| 2026-12-13 | El backend ahora sirve también la app (`/`) y el estado pasó a `/estado`. Así un solo túnel HTTPS alcanza para el celular. |
+| 2026-12-13 | Se agregó `POST /predict-eyes` y `"modo": "ojos"` en `/estado`; se instaló la CNN propia por ojos (90×90, iteración 3) y pasaron las 11 pruebas en `.venv`. |

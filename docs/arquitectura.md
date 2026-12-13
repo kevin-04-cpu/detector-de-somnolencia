@@ -78,7 +78,7 @@ En `POST /predict-eyes`, el backend evalúa el ojo izquierdo y el derecho en un 
 **Contratos del backend:**
 
 ```
-GET /
+GET /estado
 → { "modelo": "CNN propia", "modo": "ojos", "img_size": [90, 90], "umbral": 0.5, "asistente": true|false }
 
 POST /predict-eyes   (multipart/form-data, campos "left" y "right")

@@ -109,3 +109,11 @@ def test_armar_contenido_pone_el_resultado_primero():
     assert [m["role"] for m in c] == ["user", "model", "user"]
     assert "somnoliento" in c[0]["parts"][0]["text"] and "0.150" in c[0]["parts"][0]["text"]
     assert c[-1]["parts"][0]["text"] == "¿Y ahora?"
+
+
+# ---------------------------------------------------------------- App servida por el backend
+def test_sirve_la_app_y_el_estado():
+    r = client.get("/")
+    assert r.status_code == 200 and "Detector de somnolencia" in r.text
+    assert client.get("/app.js").status_code == 200
+    assert client.get("/estado").json()["modelo"]

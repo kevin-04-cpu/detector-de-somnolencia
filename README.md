@@ -41,7 +41,7 @@ La foto **siempre** pasa por la CNN, que evalúa ambos ojos y promedia la probab
 | Detección de rostro y ojos en vivo | ✅ Listo |
 | Dataset de entrenamiento | ✅ Listo · [docs/dataset.md](docs/dataset.md) |
 | Entrenamiento de la CNN | ✅ Listo (balanced accuracy de 0,9918 en test de ojos) · [docs/resultados.md](docs/resultados.md) |
-| Backend con el modelo | ✅ Listo (`/predict-eyes`, 10 pruebas) · [docs/backend.md](docs/backend.md) |
+| Backend con el modelo | ✅ Listo (`/predict-eyes`, 11 pruebas) · [docs/backend.md](docs/backend.md) |
 | Asistente con IA (Gemini) | ✅ Listo · [docs/asistente.md](docs/asistente.md) |
 
 Hoja de ruta completa: [docs/plan.md](docs/plan.md) · Guion para exponer: [docs/exposicion.md](docs/exposicion.md)
@@ -51,17 +51,13 @@ Hoja de ruta completa: [docs/plan.md](docs/plan.md) · Guion para exponer: [docs
 
 ## Ejecutar
 
-```bash
-python -m http.server 5500 --directory frontend
-```
-
-Abrir <http://localhost:5500> y permitir la cámara. Para probar en el celular ver [frontend/README.md](frontend/README.md).
-
-Con el modelo (en otra terminal; detalle en [docs/backend.md](docs/backend.md)):
+El backend sirve la app y la API en la misma dirección:
 
 ```powershell
-.venv\Scripts\uvicorn.exe backend.main:app --host 0.0.0.0 --port 8000
+.venv\Scripts\uvicorn.exe backend.main:app --env-file backend/.env --port 8000
 ```
+
+Abrir <http://localhost:8000> y permitir la cámara. La instalación y la llave del asistente están en [docs/backend.md](docs/backend.md) y [docs/asistente.md](docs/asistente.md). Para el celular ver [frontend/README.md](frontend/README.md#probar-en-el-celular).
 
 ## Estructura
 

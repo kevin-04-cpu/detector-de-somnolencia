@@ -17,7 +17,9 @@
 import { FaceLandmarker, FilesetResolver, DrawingUtils } from
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
-const API_URL = "http://localhost:8000";
+// Servida por el backend (localhost:8000 o el túnel HTTPS): la API está en la misma dirección.
+// Servida aparte con http.server en el puerto 5500 (desarrollo): la API está en localhost:8000.
+const API_URL = location.port === "5500" ? "http://localhost:8000" : "";
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 // Margen del recorte del rostro: 1.0 = caja justa, igual que las imágenes del dataset (DDD).
@@ -229,7 +231,7 @@ function cropToBlob(source, w, h, face) {
 
 async function syncBackendMode() {
   try {
-    const r = await fetch(`${API_URL}/`, { signal: AbortSignal.timeout(2500) });
+    const r = await fetch(`${API_URL}/estado`, { signal: AbortSignal.timeout(2500) });
     if (!r.ok) return null;
     const info = await r.json();
     backendMode = info.modo || "rostro";

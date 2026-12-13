@@ -60,7 +60,7 @@ Se promedian los dos ojos. Por debajo de **0.18** se consideran cerrados.
 
 ## 3. Recorte del rostro
 
-Antes de enviar la imagen a la CNN se recorta un cuadrado centrado en el rostro, con un margen del 30 %. Así el modelo recibe solo la cara y no el fondo.
+Antes de enviar la imagen a la CNN se recorta un cuadrado centrado en el rostro, **sin margen** (`MARGEN = 1.0`). Así el modelo recibe solo la cara y no el fondo, con el mismo encuadre que las imágenes del dataset. El script `scripts/preparar_dataset.py` hace exactamente la misma cuenta ([dataset.md](dataset.md#preparación)).
 
 ## 4. Clasificación (CNN)
 

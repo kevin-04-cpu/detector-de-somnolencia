@@ -17,6 +17,9 @@ import { FaceLandmarker, FilesetResolver, DrawingUtils } from
 const API_URL = "http://localhost:8000";
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+// Margen del recorte del rostro: 1.0 = caja justa, igual que las imágenes del dataset (DDD).
+// Debe coincidir con MARGEN en scripts/preparar_dataset.py.
+const MARGEN = 1.0;
 const EAR_THRESHOLD = 0.18; // por debajo => ojos cerrados. Calibrar con el dataset (sonriendo baja a ~0.21).
 
 // Índices de la malla facial de MediaPipe para el EAR: [p1, p2, p3, p4, p5, p6]
@@ -168,7 +171,7 @@ function cropToBlob(source, w, h, face) {
   let sx = 0, sy = 0, sw = w, sh = h;
   if (face) {
     const b = faceBox(face.landmarks, w, h);
-    const side = Math.max(b.w, b.h) * 1.3; // margen alrededor del rostro
+    const side = Math.max(b.w, b.h) * MARGEN;
     sx = Math.max(0, b.x + b.w / 2 - side / 2);
     sy = Math.max(0, b.y + b.h / 2 - side / 2);
     sw = Math.min(side, w - sx);

@@ -6,8 +6,11 @@ POST /predict  (multipart/form-data, campo "file": el rostro recortado por la ap
 POST /asistente  (JSON: resultado, historial, mensaje) -> {"respuesta": "..."}
 Asistente con Google Gemini; necesita la variable de entorno GEMINI_API_KEY.
 
+También sirve la app (carpeta frontend/) en "/", así la app y la API comparten dirección
+y un solo túnel HTTPS basta para usarla desde el celular.
+
 Uso:
-    .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+    .venv/bin/uvicorn backend.main:app --env-file backend/.env --port 8000
 
 El modelo y su configuración se leen de backend/modelo/ (modelo.keras y config.json,
 los que descarga el notebook). Otra carpeta: variable de entorno MODELO_DIR.
@@ -23,6 +26,7 @@ from typing import Literal
 import tensorflow as tf
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from tensorflow import keras
 
@@ -49,7 +53,7 @@ def preprocesar(datos: bytes) -> tf.Tensor:
     return img[tf.newaxis, ...]
 
 
-@app.get("/")
+@app.get("/estado")
 def estado():
     return {"modelo": config["modelo"], "img_size": IMG_SIZE, "umbral": UMBRAL,
             "asistente": asistente.disponible()}
@@ -98,3 +102,7 @@ def consultar_asistente(c: Consulta):
     except Exception as e:  # errores de red, cuota o llave inválida de Gemini
         raise HTTPException(502, f"El asistente no respondió: {type(e).__name__}")
     return {"respuesta": texto}
+
+
+# La app va al final: el montaje en "/" atiende todo lo que no sea una ruta de la API.
+app.mount("/", StaticFiles(directory=Path(__file__).parent.parent / "frontend", html=True), name="app")

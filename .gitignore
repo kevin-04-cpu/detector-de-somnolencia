@@ -1,3 +1,5 @@
 PropuestaPryecot.md
 .venv/
 data/
+__pycache__/
+backend/.env

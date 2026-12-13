@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-multipart
+tensorflow
+google-genai
+python-dotenv  # para uvicorn --env-file
+# pruebas
+httpx
+pytest

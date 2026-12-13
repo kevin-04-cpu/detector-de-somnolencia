@@ -1,0 +1,16 @@
+{
+  "modelo": "CNN propia",
+  "img_size": [
+    160,
+    160
+  ],
+  "interpolacion": "bilinear",
+  "entrada": "RGB, píxeles 0-255 (el modelo normaliza por dentro)",
+  "clases": [
+    "non_drowsy",
+    "drowsy"
+  ],
+  "salida": "probabilidad de drowsy (sigmoid)",
+  "umbral": 0.5,
+  "recorte": "rostro con MediaPipe, MARGEN = 1.0 (igual que frontend/app.js)"
+}

@@ -106,6 +106,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   border-radius: 18px;
   background: var(--sheet);
   animation: up .22s ease-out;
+  max-height: calc(100dvh - 190px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
 }
 @keyframes up { from { transform: translateY(16px); opacity: 0; } }
 .sheet-row { display: flex; justify-content: space-between; align-items: flex-end; }
@@ -128,3 +130,25 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sheet-meta dt { font-size: 12px; color: var(--muted); }
 .sheet-meta dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 .sheet .btn-text { width: 100%; }
+
+/* ---- Asistente IA dentro de la tarjeta */
+.assist { margin: 0 0 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.assist-log {
+  display: flex; flex-direction: column; gap: 8px;
+  margin: 8px 0; max-height: 30vh; overflow-y: auto;
+}
+.msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; line-height: 1.4; white-space: pre-wrap; }
+.msg.bot { align-self: flex-start; background: var(--line); }
+.msg.user { align-self: flex-end; background: #0a84ff; color: #fff; }
+.msg.wait { color: var(--muted); }
+.msg.error { color: var(--warn); }
+.assist-form { display: flex; gap: 8px; }
+.assist-form input {
+  flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #000; color: var(--fg); font: inherit;
+}
+.assist-form button {
+  width: 42px; border-radius: 10px; display: grid; place-items: center;
+  background: #0a84ff; color: #fff;
+}
+.assist-form button:disabled { opacity: .4; }

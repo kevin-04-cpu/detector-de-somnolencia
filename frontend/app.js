@@ -10,6 +10,9 @@
  *      -> { "label": "drowsy" | "non_drowsy", "confidence": 0.0 - 1.0 }
  *    Si el backend no responde, se usa un resultado de demostración basado
  *    en el EAR (no es la CNN).
+ * 4. Con el resultado, el asistente IA (Gemini, a través del backend) lo explica
+ *    y responde preguntas:
+ *      POST {API_URL}/asistente  { resultado, historial, mensaje } -> { respuesta }
  */
 import { FaceLandmarker, FilesetResolver, DrawingUtils } from
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
@@ -34,6 +37,8 @@ const els = {
   shutter: $("shutter"), file: $("fileInput"), toggleCam: $("toggleCam"),
   sheet: $("sheet"), title: $("resTitle"), conf: $("resConf"), fill: $("meterFill"),
   desc: $("resDesc"), ear: $("resEar"), source: $("resSource"), closeSheet: $("closeSheet"),
+  assist: $("assist"), assistLog: $("assistLog"), assistForm: $("assistForm"),
+  assistInput: $("assistInput"), assistSend: $("assistSend"),
 };
 const ctx = els.overlay.getContext("2d");
 const draw = new DrawingUtils(ctx);
@@ -265,10 +270,73 @@ function showResult({ label, confidence, source }, face) {
     requestAnimationFrame(() => (els.fill.style.width = confidence * 100 + "%"));
   }
   s.hidden = false;
+  startAssistant({ label, confidence: label == null ? null : confidence, ear: face?.ear ?? null, source });
 }
+
+// ---------------------------------------------------------------- Asistente IA
+// El chat vive mientras la tarjeta está abierta. chatId descarta respuestas de un chat ya cerrado.
+let chat = { id: 0, resultado: null, historial: [] };
+
+function bubble(cls, text) {
+  const b = document.createElement("p");
+  b.className = "msg " + cls;
+  b.textContent = text; // textContent: el texto del modelo nunca se interpreta como HTML
+  els.assistLog.append(b);
+  els.assistLog.scrollTop = els.assistLog.scrollHeight;
+  return b;
+}
+
+function startAssistant(resultado) {
+  chat = { id: chat.id + 1, resultado, historial: [] };
+  els.assistLog.replaceChildren();
+  els.assist.hidden = false;
+  askAssistant(null);
+}
+
+async function askAssistant(mensaje) {
+  const id = chat.id;
+  if (mensaje) bubble("user", mensaje);
+  const wait = bubble("bot wait", "Pensando…");
+  els.assistInput.disabled = els.assistSend.disabled = true;
+  try {
+    const r = await fetch(`${API_URL}/asistente`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resultado: chat.resultado, historial: chat.historial, mensaje }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (id !== chat.id) return;
+    if (!r.ok) throw new Error(r.status === 503 ? "El asistente no está configurado en el backend." : `Error ${r.status}`);
+    const { respuesta } = await r.json();
+    wait.className = "msg bot";
+    wait.textContent = respuesta;
+    if (mensaje) chat.historial.push({ rol: "usuario", texto: mensaje });
+    chat.historial.push({ rol: "asistente", texto: respuesta });
+  } catch (e) {
+    if (id !== chat.id) return;
+    wait.className = "msg bot error";
+    wait.textContent = e instanceof TypeError || e.name === "TimeoutError"
+      ? "Asistente no disponible: no hay conexión con el backend."
+      : "Asistente no disponible. " + e.message;
+  } finally {
+    if (id === chat.id) {
+      els.assistInput.disabled = els.assistSend.disabled = false;
+      els.assistLog.scrollTop = els.assistLog.scrollHeight;
+    }
+  }
+}
+
+els.assistForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const texto = els.assistInput.value.trim();
+  if (!texto || els.assistSend.disabled) return;
+  els.assistInput.value = "";
+  askAssistant(texto);
+});
 
 els.closeSheet.addEventListener("click", () => {
   els.sheet.hidden = true;
+  chat.id++; // descarta la respuesta pendiente del asistente
   if (stream) {
     frozen = false;
     els.video.play();

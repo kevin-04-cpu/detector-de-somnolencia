@@ -43,6 +43,16 @@
       <div><dt>Apertura ojos (EAR)</dt><dd id="resEar">—</dd></div>
       <div><dt>Fuente</dt><dd id="resSource">—</dd></div>
     </dl>
+    <div class="assist" id="assist" hidden>
+      <p class="sheet-label">Asistente IA</p>
+      <div class="assist-log" id="assistLog" aria-live="polite"></div>
+      <form class="assist-form" id="assistForm">
+        <input id="assistInput" maxlength="500" autocomplete="off" placeholder="Pregúntale algo…" aria-label="Pregunta para el asistente" />
+        <button type="submit" id="assistSend" aria-label="Enviar pregunta">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+    </div>
     <button class="btn-text" id="closeSheet">Volver a la cámara</button>
   </section>
 

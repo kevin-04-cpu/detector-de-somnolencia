@@ -25,7 +25,7 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | Elegir y entender el dataset | [dataset.md](dataset.md) | Dataset descargado y verificado | ✅ |
 | 2 | Preparar el dataset | [dataset.md](dataset.md#preparación) | `scripts/preparar_dataset.py` y un ZIP en Drive | ✅ |
-| 3 | Entrenar en Colab | [entrenamiento.md](entrenamiento.md) | `notebooks/entrenamiento.ipynb` y `modelo.keras` | ⬜ |
+| 3 | Entrenar en Colab | [entrenamiento.md](entrenamiento.md) | `notebooks/entrenamiento.ipynb` y `modelo.keras` | 🚧 |
 | 4 | Servir el modelo | [backend.md](backend.md) | `backend/main.py` | ⬜ |
 | 5 | Medir y documentar | [resultados.md](resultados.md) | Métricas, gráficas y README actualizado | ⬜ |
 
@@ -56,3 +56,5 @@ Leyenda: ✅ listo · 🚧 en curso · ⬜ sin empezar
 | 2026-12-13 | Paso 1 listo: DDD descargado y verificado (28 personas). Ver [dataset.md § Hallazgos](dataset.md#hallazgos). |
 | 2026-12-13 | Paso 2: script listo y dataset preparado (41.769 imágenes, división por persona). Se igualó el recorte de la app (margen 1,0). Falta subir el ZIP a Drive. |
 | 2026-12-13 | Paso 2 listo: ZIP en Drive. |
+| 2026-12-13 | Paso 3: notebook listo y probado en local. Falta correrlo en Colab. |
+| 2026-12-13 | Iteración 1 en Colab: CNN propia con balanced accuracy de 0,68, MobileNetV2 con 0,49. Ninguna sirve. Se corrigió el criterio de selección (F1 → balanced accuracy). Ver [resultados.md](resultados.md). |
